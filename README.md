@@ -1,196 +1,242 @@
-# Open Parcels (open-parcels)
+<div align="center">
 
-[![Go Version](https://img.shields.io/badge/go-1.22%2B-blue.svg)](https://golang.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-100%25%20passing-brightgreen.svg)](#-ejecución-de-tests)
-[![ParcelsApp API v4](https://img.shields.io/badge/API-ParcelsApp%20v4%20compatible-orange.svg)](docs/API.md)
-[![MCP Protocol](https://img.shields.io/badge/MCP-JSON--RPC%202.0-purple.svg)](docs/MCP.md)
+# 📦 Open Parcels (`open-parcels`)
 
-> Motor universal de rastreo de envíos y paquetería multitransportista de alto rendimiento, autoalojable y modular en Go, con compatibilidad de API con **ParcelsApp (v4)**, CLI interactivo en terminal y **Servidor MCP** (Model Context Protocol).
+**Self-hosted, single-binary universal parcel tracking engine, CLI, REST daemon & MCP server in Go.**
 
----
+[![Go Version](https://img.shields.io/badge/Go-1.23%2B-00ADD8?style=flat-square&logo=go)](https://golang.org)
+[![Release](https://img.shields.io/github/v/release/gek0v/open-parcels?style=flat-square&color=0284c7)](https://github.com/gek0v/open-parcels/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/gek0v/open-parcels/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/gek0v/open-parcels/actions/workflows/ci.yml)
+[![ParcelsApp v4](https://img.shields.io/badge/API-ParcelsApp%20v4%20Compatible-f59e0b?style=flat-square)](docs/API.md)
+[![MCP Protocol](https://img.shields.io/badge/MCP-JSON--RPC%202.0-8b5cf6?style=flat-square)](docs/MCP.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
 
-## 🚀 Características Principales
+**English** | [Español](README.es.md)
 
-1. **Detección Automática de Transportistas (Carrier Auto-Detection Engine)**:
-   - Identificación inteligente basada en expresiones regulares ultra-optimizadas (< 20 µs), longitudes fijas, prefijos y validadores de suma de comprobación matemática (**UPU S10 Modulo 11**, **UPS 1Z Modulo 10**, **IATA AWB Modulo 7**, **ISO 6346 para contenedores marítimos**).
-   - Catálogo de **más de 1.500 operadores** en 17 grupos regionales con pre-filtrado por longitud y charset.
-   - Puntuación de confianza (0.0 a 1.0) y refuerzo heurístico mediante pista de país de destino (+0.35).
+[Quick Start](#-quick-start) • [Visual Demos](#-visual-demos) • [Carrier Matrix](#-carrier-integration-matrix) • [CLI & Server](#-usage) • [MCP for AI](#-mcp-server-ai-agents) • [Roadmap](ROADMAP.md)
 
-2. **Adaptadores de Red Reales e Integraciones B2B**:
-   - Conexión real con APIs públicas y portales de seguimiento (e.g. **Cainiao Global**, **InPost / Mondial Relay**, **Correos Express**, **Correos España**, **SEUR**, **GLS Spain**).
-   - Soporte B2B corporativo con autenticación API Key y flujos OAuth2 Client Credentials con caché en memoria (e.g. **DHL Express / Paket**, **UPS**, **FedEx**).
-   - Consulta el estado de cada operador en la **[Matriz de Estado de Transportistas](docs/CARRIERS.md)**.
-   - 📢 *¡Llamamiento abierto a la comunidad!* Revisa nuestra **[Guía de Desarrollo de Adaptadores](docs/CARRIER_GUIDE.md)** y ayúdanos a transformar transportistas del catálogo en adaptadores de red reales.
-
-3. **Encadenamiento y Fusión Multitransportista (Multi-Carrier Journey & Event Merging)**:
-   - Rastreabilidad del ciclo de vida completo: tramo internacional + transferencia aduanera + última milla local (ej. *Cainiao ➔ Correos Express*, *YunExpress ➔ Correos España*, *SpeedPAK ➔ Local Courier*).
-   - Fusión cronológica descendente de hitos de ambos operadores en una única línea de tiempo continua.
-   - Deduplicación automática de hitos equivalentes o reintentos de entrega sucesivos.
-
-4. **Máquina de Estados y Normalización Universal**:
-   - Estados canónicos normalizados: `pending`, `info_received`, `in_transit`, `out_for_delivery`, `delivered`, `failed_attempt`, `exception`, `expired`.
-   - Erradicación total de mocks silenciosos: gestión estricta de errores canónicos (`ErrShipmentNotFound`, `ErrPostalCodeRequired`, `ErrCarrierNotImplemented`, `ErrCarrierRateLimited`).
-   - Estimación y cálculo de progreso porcentual del envío (0% a 100%) y soporte bilingüe (`es` y `en`).
-
-5. **Múltiples Interfaces de Consumo**:
-   - **CLI en Go**: Salida formateada en terminal con tarjetas ANSI, barras de progreso y línea de tiempo enriquecida, además de modo `--json`.
-   - **REST API Daemon**: Servidor HTTP de alto rendimiento con endpoints nativos `/api/v1/track`, compatibilidad 100% con la API v4 de ParcelsApp (`POST /trackings`, `GET /trackings/:request_id`), sondeo asíncrono y despacho automático de Webhooks.
-   - **Servidor MCP (Model Context Protocol)**: Compatible con Claude Desktop, Cursor y agentes autónomos mediante transporte `stdio` y endpoint HTTP streamable `/mcp`, con herramientas de diagnóstico (`check_carrier_status`) y metadato `is_live_data`.
+</div>
 
 ---
 
-## 📚 Documentación Técnica
-
-* 🏛️ **[Arquitectura del Sistema](docs/ARCHITECTURE.md)**: Modelos de dominio, diseño de dos niveles, motor de deduplicación y algoritmos de progreso.
-* 🌐 **[Referencia de la REST API](docs/API.md)**: Guía completa de endpoints, contratos JSON y compatibilidad ParcelsApp v4.
-* 🤖 **[Integración MCP para IA](docs/MCP.md)**: Configuración en Claude Desktop, Cursor, herramientas y schemas JSON-RPC.
-* 📦 **[Catálogo y Matriz de Estado de Transportistas](docs/CARRIERS.md)**: Estado de integración (Live API vs Enterprise Auth vs Catalog Only).
-* 🛠️ **[Guía de Desarrollo de Adaptadores](docs/CARRIER_GUIDE.md)**: Plantilla obligatoria y arquitectura para crear nuevos adaptadores reales.
-* 🤝 **[Guía de Contribución](CONTRIBUTING.md)**: Cómo colaborar con el proyecto, grabar fixtures y correr la suite de tests offline.
-* 🔒 **[Política de Seguridad](SECURITY.md)**: Reporte y divulgación responsable de vulnerabilidades.
+**Open Parcels** replaces paid tracking SaaS APIs with a fast, deterministic, zero-dependency Go binary. It combines an ultra-fast **1,500+ carrier heuristic detector** (< 20 µs), **live public/B2B carrier adapters**, **multi-carrier handover merging**, an **embedded web developer dashboard (`GET /`)**, **SQLite persistence**, **ParcelsApp v4 API compatibility**, and a native **Model Context Protocol (MCP)** server.
 
 ---
 
-## 🛠️ Instalación y Compilación
+## ✨ Key Capabilities
 
-Requisitos: **Go 1.22+**
+* **⚡ Sub-20µs Auto-Detection + Mathematical Checksums**: Validates barcodes across 1,500+ couriers using pre-filtered regex rules and checksum algorithms (**UPU S10 Mod 11**, **UPS 1Z Mod 10**, **IATA AWB Mod 7**, **ISO 6346 Ocean Containers**) with destination-country confidence boosting.
+* **🌐 Real Live & B2B Carrier Adapters**: Direct integrations for **InPost / InPost.it** (ShipX + Astro SSR hub enrichment), **Cainiao Global**, **Correos España**, **Correos Express**, **SEUR**, **GLS Spain**, **MRW**, **Nacex**, **CTT Express**, **YunExpress**, plus OAuth2/API Key B2B connectors for **DHL Express/Paket**, **UPS**, and **FedEx**.
+* **🔀 Multi-Carrier Handover & Timezone Normalization**: Automatically chains international legs with domestic last-mile couriers (*e.g., Cainiao ➔ Correos Express*, *YunExpress ➔ CTT/Correos*), normalizes event timestamps across timezones, and deduplicates overlapping milestones.
+* **🖥️ Embedded Web Developer Dashboard (`GET /`)**: Zero-Node.js interactive inspector and live carrier capabilities matrix compiled straight into the Go binary via `embed.FS`.
+* **🔒 Production-Ready Daemon**: Pure-Go **SQLite** persistent cache (`modernc.org/sqlite`) with status-aware TTL, **Bearer / API Key** auth, token-bucket **rate limiting**, and **HMAC-SHA256 webhooks** with exponential retries and SSRF protection.
+* **🤖 Native MCP Server (`stdio` & HTTP `/mcp`)**: Ready for Claude Desktop, Cursor, and autonomous agents, including `check_carrier_status` diagnostics and `is_live_data` provenance metadata.
+* **🚫 Zero Silent Mocks**: Authentic errors (`ErrShipmentNotFound`, `ErrPostalCodeRequired`, `ErrCarrierBlocked`, `ErrCarrierNotImplemented`) unless `--mock` / `allow_simulated=true` is explicitly requested.
+
+---
+
+## 🎬 Visual Demos
+
+### 1. Interactive Terminal CLI (`open-parcels track`)
+
+![Open Parcels CLI Demo](docs/assets/cli-demo.gif)
+
+### 2. Embedded Web Developer Dashboard (`GET /`)
+
+<details open>
+<summary><b>Tracking Inspector & Multi-Stage Journey Timeline</b></summary>
+
+![Web Dashboard Tracking Inspector](docs/assets/dashboard-inspector.png)
+
+</details>
+
+<details>
+<summary><b>Live Carrier Capabilities & Health Matrix (<code>GET /api/v1/capabilities</code>)</b></summary>
+
+![Web Dashboard Carrier Matrix](docs/assets/dashboard-matrix.png)
+
+</details>
+
+---
+
+## ⚡ Quick Start
+
+### Option 1: Install via Go (`go install`)
 
 ```bash
-# Clonar el repositorio
+go install github.com/gek0v/open-parcels@latest
+open-parcels version
+```
+
+### Option 2: Prebuilt Binaries (Linux, macOS, Windows)
+
+Download the latest archive from **[GitHub Releases](https://github.com/gek0v/open-parcels/releases)**, extract `open-parcels`, and run:
+
+```bash
+# Track a live package in terminal
+open-parcels track 75616714 --carrier inpost-it
+
+# Start the REST API + Embedded Web Dashboard + MCP server
+open-parcels serve --port 8080
+# Open http://localhost:8080 in your browser
+```
+
+### Option 3: Docker
+
+```bash
+docker compose up -d
+# Or build locally:
+docker build -t open-parcels:latest .
+docker run --rm -p 8080:8080 open-parcels:latest
+```
+
+### Option 4: Build from Source (`Go 1.23+`)
+
+```bash
 git clone https://github.com/gek0v/open-parcels.git
 cd open-parcels
-
-# Compilar el binario
 go build -o open-parcels .
-
-# Verificar instalación
-./open-parcels version
 ```
 
 ---
 
-## 💻 Uso de la CLI
+## 🚦 Carrier Integration Matrix
 
-### 1. Rastrear un envío con detección automática y fusión multitransportista
+Open Parcels separates **real live adapters** from **heuristic catalog entries** for full production transparency (see [docs/CARRIERS.md](docs/CARRIERS.md)):
 
-```bash
-# Rastreo automático con salida visual
-open-parcels track LP00561234567890 --lang es
+| Tier | Integration Mode | Couriers | Requirements |
+| :--- | :--- | :--- | :--- |
+| 🟢 **Live Public** | REST API / SSR Scraper | **InPost** (`inpost`, `inpost-es`, `inpost-it`), **Cainiao** (`cainiao`), **Correos España** (`correos-spain`), **Correos Express** (`correosexpress`), **SEUR** (`seur`), **GLS Spain** (`asm-gls-spain`), **MRW** (`mrw-spain`), **Nacex** (`nacex-spain`), **CTT Express** (`ctt-express`), **YunExpress** (`yunexpress`) | Zero private keys (`-z <postal_code>` for InPost ES, SEUR, GLS) |
+| 🟡 **B2B Enterprise** | Official OAuth2 / API Key | **DHL Express** (`dhl-express`), **DHL Paket** (`dhl-parcel`), **UPS** (`ups`), **FedEx** (`fedex`) | `DHL_API_KEY`, `UPS_CLIENT_ID`/`SECRET`, `FEDEX_CLIENT_ID`/`SECRET` |
+| ⚪ **Catalog (+1,500)** | Detection & Checksum Rules | 1,500+ global couriers across 17 regional catalogs (USPS, Royal Mail, Colissimo, PostNL, Ocean ISO 6346, Air Cargo IATA) | Heuristic detection & tracking URL generation ([Contribute an adapter →](docs/CARRIER_GUIDE.md)) |
 
-# Rastrear con transportista explícito y salida JSON
-open-parcels track 9400111206213785678901 --carrier usps --json
+---
 
-# Rastrear envío internacional con pista de país de destino
-open-parcels track YT2401234567890123 --country ES
-```
+## 💻 Usage
 
-### 2. Detección automática de transportistas
-
-```bash
-# Identificar operadores candidatos con porcentaje de coincidencia
-open-parcels detect 6900123456789012
-
-# Con pista de país de destino para refinar el ranking
-open-parcels detect 123456789012 --country ES
-```
-
-### 3. Listar el catálogo de transportistas disponibles
+### CLI Commands
 
 ```bash
-# Ver todos los transportistas (+1.500)
-open-parcels carriers
+# Auto-detect carrier and render visual progress + timeline
+open-parcels track LP00561234567890 --country ES --lang en
 
-# Filtrar por palabra clave
+# Track with postal code (required by SEUR, GLS Spain, InPost ES)
+open-parcels track PQ4F6P07000000000000000 --carrier correos-spain -z 28001
+
+# Machine-readable JSON output
+open-parcels track 1Z9999999999999999 --mock --json
+
+# Auto-detect candidate carriers & confidence scores
+open-parcels detect 1Z9999999999999999
+
+# Search the 1,500+ carrier catalog
 open-parcels carriers --query express
 ```
 
----
+### REST API & Embedded Web Dashboard (`open-parcels serve`)
 
-## 🌐 Servidor REST API (Daemon)
-
-Inicia el servidor daemon en el puerto deseado:
+Start the daemon with optional SQLite persistence, API Key auth, and rate limiting:
 
 ```bash
-open-parcels serve --port 8080
+open-parcels serve \
+  --port 8080 \
+  --db ./open-parcels.db \
+  --api-key my-secret-token \
+  --rate-limit 20/s
 ```
 
-### Endpoints Disponibles:
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/` | Embedded HTML5 Developer Dashboard & Carrier Matrix |
+| `GET` | `/health` | Service health check and runtime version |
+| `GET` | `/api/v1/carriers` | Searchable carrier catalog (`?query=`) |
+| `GET` | `/api/v1/capabilities` | Live capability & operational mode matrix per adapter |
+| `GET` | `/api/v1/detect?number=...` | Carrier candidate auto-detection (`&country=`) |
+| `GET` / `POST` | `/api/v1/track` | Track shipment (`?number=&carrier=&postal_code=&country=&lang=`) |
+| `POST` | `/trackings` | **ParcelsApp v4 API** compatible batch tracking (`webhook_url`, `webhook_secret`) |
+| `GET` | `/trackings/:request_id` | **ParcelsApp v4 API** async job status & result |
+| `POST` | `/mcp` | Streamable HTTP endpoint for MCP agents |
 
-| Método | Endpoint | Descripción |
-|---|---|---|
-| `GET` | `/health` | Estado del servicio y versión. |
-| `GET` | `/api/v1/carriers` | Lista de transportistas soportados (`?query=`). |
-| `GET` | `/api/v1/detect?number=...` | Detecta los operadores más probables para un número. |
-| `GET` | `/api/v1/track?number=...` | Consulta directa de rastreo (con `&carrier=`, `&lang=`, `&country=`). |
-| `POST` | `/api/v1/track` | Consulta directa enviando payload JSON. |
-| `POST` | `/trackings` | **Compatibilidad ParcelsApp v4** (admite lotes de envíos). |
-| `GET` | `/trackings/:request_id` | **Compatibilidad ParcelsApp v4** (consulta por ID de petición). |
-| `POST` | `/mcp` | Endpoint HTTP del servidor Model Context Protocol. |
-
-Para ejemplos detallados de peticiones y respuestas cURL, consulta **[docs/API.md](docs/API.md)**.
+Full payloads, HMAC webhook verification, and cURL examples: **[docs/API.md](docs/API.md)**.
 
 ---
 
-## 🤖 Integración con Agentes de IA (Servidor MCP)
+## 🤖 MCP Server (AI Agents)
 
-`open-parcels` incluye soporte nativo para **Model Context Protocol (MCP)** mediante transporte dual (`stdio` y `HTTP`).
+Expose parcel tracking natively to **Claude Desktop**, **Cursor**, or custom LLM agents via `stdio` or HTTP `/mcp`.
 
-### Configuración en Claude Desktop (`claude_desktop_config.json`):
+### Claude Desktop / Cursor (`claude_desktop_config.json`)
 
 ```json
 {
   "mcpServers": {
     "open-parcels": {
-      "command": "/ruta/absoluta/a/open-parcels",
+      "command": "open-parcels",
       "args": ["mcp"]
     }
   }
 }
 ```
 
-### Herramientas MCP expuestas:
-- `track_shipment`: Rastreo de envíos con encadenamiento multitransportista.
-- `detect_carrier`: Identificación automática del transportista más probable.
-- `list_carriers`: Búsqueda en el catálogo de operadores.
-- `estimate_delivery`: Cálculo de progreso porcentual y días en tránsito.
+**Exposed MCP Tools:**
+- `track_shipment` — Multi-carrier tracking with `is_live_data` provenance and postal code support.
+- `detect_carrier` — Confidence-ranked carrier detection (`?country=` boost).
+- `list_carriers` — Catalog search across 1,500+ operators.
+- `check_carrier_status` — Inspect operational mode (`live_api`, `public_scraper`, `catalog`) & capability flags.
+- `estimate_delivery` — Normalized delivery progress & transit-day calculation.
 
-Para la guía de configuración en Cursor y clientes HTTP streamable, consulta **[docs/MCP.md](docs/MCP.md)**.
+See **[docs/MCP.md](docs/MCP.md)** for HTTP transport, Bearer auth, and full JSON-RPC schemas.
 
 ---
 
-## 🏛️ Estructura del Proyecto
+## 🏛️ Project Structure
 
-```
+```text
 open-parcels/
-├── cmd/                # Comandos CLI (track, detect, carriers, serve, mcp)
-├── docs/               # Documentación técnica, API, MCP, arquitectura y catálogos
+├── cmd/                # CLI commands (track, detect, carriers, serve, mcp, version)
+├── docs/               # Technical docs (API.md, ARCHITECTURE.md, CARRIERS.md, MCP.md)
 ├── pkg/
-│   ├── models/         # Modelos de dominio y contratos JSON (Shipment, TrackingEvent, Status)
-│   ├── detector/       # Motor de auto-detección, regex y validadores de checksum
-│   ├── carriers/       # Adaptadores de transportistas y 17 catálogos regionales
-│   ├── engine/         # Orquestador multitransportista, encadenamiento y deduplicación
-│   ├── server/         # Daemon HTTP REST y compatibilidad ParcelsApp v4
-│   ├── mcp/            # Servidor Model Context Protocol (stdio y HTTP)
-│   └── ui/             # Renderizado visual en terminal (ANSI, barra de progreso, iconos)
-├── main.go             # Entrypoint principal
-├── CONTRIBUTING.md     # Guía de contribución
-├── SECURITY.md         # Política de seguridad
-├── LICENSE             # Licencia MIT
-└── go.mod
+│   ├── carriers/       # Live/B2B carrier drivers, HTTP/TLS transport & 17 regional catalogs
+│   ├── detector/       # Sub-20µs regex & checksum engine (UPU S10, Mod 10, Mod 7, ISO 6346)
+│   ├── engine/         # Multi-carrier orchestrator, timezone-aware merger & smart cache
+│   ├── mcp/            # Model Context Protocol JSON-RPC 2.0 server (stdio + HTTP)
+│   ├── models/         # Canonical domain contracts, errors & runtime versioning
+│   ├── server/         # REST API daemon, ParcelsApp v4 compat, webhooks & rate limiter
+│   ├── storage/        # Pure-Go SQLite persistent store & in-memory fallback
+│   └── ui/
+│       ├── render.go   # Terminal ANSI card, progress bar & timeline renderer
+│       └── web/        # Embedded HTML5 developer dashboard (//go:embed)
+├── testdata/fixtures/  # Deterministic golden JSON/HTML fixtures for offline tests
+├── Dockerfile          # Multi-stage static Alpine build
+└── ROADMAP.md          # Ecosystem flagship roadmap (v1.1.0 & beyond)
 ```
 
 ---
 
-## 🧪 Ejecución de Tests
+## 🧪 Testing
 
 ```bash
-# Correr toda la suite de pruebas unitarias e integración
-go test -v ./...
+# Run deterministic offline unit & integration test suite
+go test -count=1 ./...
+
+# Run live network canary checks against real carrier portals (optional)
+go test -v -tags=integration ./pkg/carriers/...
 ```
 
 ---
 
-## 📄 Licencia
+## 📚 Documentation & Community
 
-[MIT License](LICENSE). Desarrollado como alternativa abierta, rápida y autoalojable a los servicios comerciales de rastreo.
+* 🏛️ **[Architecture Guide](docs/ARCHITECTURE.md)**
+* 🌐 **[REST API Reference](docs/API.md)**
+* 🤖 **[MCP Integration Guide](docs/MCP.md)**
+* 📦 **[Carrier Status Matrix](docs/CARRIERS.md)**
+* 🛠️ **[Carrier Adapter Developer Guide](docs/CARRIER_GUIDE.md)**
+* 🗺️ **[Project Roadmap](ROADMAP.md)**
+* 🤝 **[Contributing Guide](CONTRIBUTING.md)** • 🔒 **[Security Policy](SECURITY.md)**
+
+---
+
+## 📄 License
+
+[MIT License](LICENSE). Built as a fast, transparent, self-hostable alternative to proprietary parcel tracking APIs.

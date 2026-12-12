@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-12
+
+### Added
+- **Embedded Web Developer Dashboard (`GET /`)**: Single-binary HTML5 diagnostic UI served via `//go:embed` with interactive Tracking Inspector, visual multi-stage journey progress, milestone timeline, raw JSON viewer, API key modal, and live **Carrier Capabilities & Health Matrix** (`GET /api/v1/capabilities`) (#68, #71).
+- **Live Public Carrier Adapters**: Real network tracking integrations with deterministic fixtures for **Correos Express** (#38, #52), **Correos España** (UPU S10 + pickup office metadata) (#39, #53), **SEUR & GLS Spain** (with postal code validation) (#40, #54), **MRW Spain**, **Nacex Spain**, **CTT Express**, and **YunExpress** (#66, #69).
+- **B2B Enterprise OAuth2 & API Key Adapters**: Official corporate connectors for **DHL Express / DHL Paket** (#42, #55) and **UPS / FedEx** with in-memory OAuth2 token caching (#43, #56).
+- **Persistent SQLite Storage & Smart Status TTL Cache**: Embedded CGo-free SQLite storage (`modernc.org/sqlite`) with automatic schema migration, async job persistence, and status-aware TTL caching (#63, #69).
+- **Webhook Reliability & Security**: Exponential retry dispatcher with `Parcels-Signature` HMAC-SHA256 signing and SSRF private-IP protection (#64, #69).
+- **Authentication & Rate Limiting Middleware**: Optional `Bearer` / `X-API-Key` constant-time auth and per-client token-bucket rate limiting across REST and `/mcp` endpoints (#65, #69).
+- **MCP Diagnostics & Metadata**: Added `check_carrier_status` MCP tool, `is_live_data` metadata, and `postal_code` parameter support (#45, #58).
+- **Canary CI & Scraper Break Detection**: Automated WAF/schema break detection (`ErrCarrierBlocked`) and scheduled canary workflow (`canary.yml`) separating offline unit tests from `//go:build integration` live checks (#37, #50, #62).
+- **Unified Runtime Versioning & English Flagship Showcase**: Shared `models.Version` propagated from `cmd.Version` across CLI, `/health`, MCP `initialize`, and the embedded web dashboard; English-first `README.md` with visual CLI/Web demos (`README.es.md` retained) and `ROADMAP.md`.
+
+### Changed
+- **Zero Silent Mocks Policy**: Removed fallback simulated tracking fabrication on live carriers; engine now surfaces canonical typed errors (`ErrShipmentNotFound`, `ErrPostalCodeRequired`, `ErrCarrierBlocked`, `ErrCarrierNotImplemented`) unless simulated mode is explicitly enabled (#35, #48).
+- **Detector Optimization**: Pre-compiled regex rules with length/charset pre-filtering and destination country confidence boost (#44, #57).
+- **Timezone Normalization in Multi-Carrier Merger**: Normalized timestamps across regional timezones when merging international origin and local last-mile timelines (#67, #69).
+- **Standardized `CarrierAdapter` & HTTP Transport**: Unified `CarrierCapabilities` metadata and shared TLS/timeout/proxy HTTP transport (`OPEN_PARCELS_PROXY`) (#36, #49).
+
+### Fixed
+- **InPost / InPost.it Live Tracking & Hub Locations**: Fixed live ShipX + Astro SSR parsing, status normalization, HTTP/2 compatibility, dynamic origin country detection, and time-proximity hub location enrichment with smart auto-detect fallback (#61, #70).
+- **Cainiao Live Adapter**: Removed legacy hardcoded bypasses and added anti-bot/WAF detection with golden fixtures (#41, #51).
+- **ParcelsApp v4 Async Polling**: Added asynchronous tracking job lifecycle, TTL eviction, and webhook triggers (#46, #59).
+- **Dockerfile Build Hygiene**: Included `go.sum` during Docker dependency caching and aligned default `VERSION` build arg.
+
 ## [1.0.2] - 2026-11-07
 
 ### Added

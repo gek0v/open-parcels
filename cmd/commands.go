@@ -14,7 +14,13 @@ import (
 )
 
 // Version represents the build version, modifiable via ldflags during release compilation.
-var Version = "v1.0.2"
+var Version = "v1.1.0"
+
+func init() {
+	if strings.TrimSpace(Version) != "" {
+		models.Version = Version
+	}
+}
 
 // Execute runs the CLI application parsing os.Args.
 func Execute() {

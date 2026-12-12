@@ -1,9 +1,12 @@
 package web
 
 import (
+	"bytes"
 	"embed"
 	"net/http"
 	"strings"
+
+	"open-parcels/pkg/models"
 )
 
 //go:embed index.html
@@ -42,10 +45,11 @@ func Handler() http.Handler {
 				http.Error(w, "Dashboard asset not found", http.StatusInternalServerError)
 				return
 			}
+			rendered := bytes.ReplaceAll(data, []byte("{{VERSION}}"), []byte(models.DisplayVersion()))
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-cache")
 			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write(data)
+			_, _ = w.Write(rendered)
 			return
 		}
 
