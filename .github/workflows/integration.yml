@@ -29,4 +29,6 @@ jobs:
         run: go mod verify
 
       - name: Run Live Integration Tests
+        env:
+          OPEN_PARCELS_PROXY: ${{ secrets.OPEN_PARCELS_PROXY }}
         run: go test -v -race -tags=integration -run "${{ github.event.inputs.carrier || '.*' }}" ./...

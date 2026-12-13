@@ -225,19 +225,19 @@ func fetchInPostItalyLive(ctx context.Context, carrier Carrier, trackingNumber s
 	}
 	defer respAPI.Body.Close()
 
-	if respAPI.StatusCode == http.StatusNotFound {
-		return nil, models.ErrShipmentNotFound
-	}
-	if respAPI.StatusCode == http.StatusTooManyRequests {
-		return nil, models.ErrCarrierRateLimited
-	}
-	if respAPI.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%w: HTTP status %d", models.ErrCarrierTemporarilyUnavailable, respAPI.StatusCode)
-	}
-
 	bodyBytes, err := io.ReadAll(io.LimitReader(respAPI.Body, 4*1024*1024))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", models.ErrCarrierTemporarilyUnavailable, err)
+	}
+
+	if respAPI.StatusCode == http.StatusNotFound {
+		return nil, models.ErrShipmentNotFound
+	}
+	if respAPI.StatusCode != http.StatusOK {
+		return nil, classifyScraperHTTPStatus(respAPI.StatusCode, bodyBytes, respAPI.Header, "InPost.it")
+	}
+	if isWAFChallenge(respAPI.StatusCode, bodyBytes, respAPI.Header) {
+		return nil, fmt.Errorf("%w: WAF or anti-bot challenge detected in InPost.it response", models.ErrCarrierBlocked)
 	}
 
 	var results []shipxTrackingResult
