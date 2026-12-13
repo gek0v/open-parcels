@@ -258,7 +258,7 @@ func (s *Server) handleRequest(ctx context.Context, req JSONRPCRequest) *JSONRPC
 			"protocolVersion": "2024-11-05",
 			"serverInfo": map[string]string{
 				"name":    "open-parcels",
-				"version": "1.0.0",
+				"version": models.RuntimeVersion(),
 			},
 			"capabilities": map[string]any{
 				"tools": map[string]any{},

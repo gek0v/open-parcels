@@ -33,6 +33,12 @@ func TestWebHandler_Root(t *testing.T) {
 	if !strings.Contains(body, "Carrier Matrix") {
 		t.Errorf("expected dashboard body to contain 'Carrier Matrix'")
 	}
+	if strings.Contains(body, "{{VERSION}}") {
+		t.Errorf("expected {{VERSION}} placeholder to be replaced at serve time")
+	}
+	if !strings.Contains(body, "inpost-it") {
+		t.Errorf("expected quick test chip to reference valid slug 'inpost-it'")
+	}
 }
 
 func TestWebHandler_IndexHTML(t *testing.T) {

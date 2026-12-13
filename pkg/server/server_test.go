@@ -41,6 +41,9 @@ func TestHealthEndpoint(t *testing.T) {
 	if res["status"] != "ok" {
 		t.Errorf("expected status ok, got %v", res["status"])
 	}
+	if res["version"] != models.RuntimeVersion() {
+		t.Errorf("expected version %q, got %v", models.RuntimeVersion(), res["version"])
+	}
 }
 
 func TestCarriersEndpoint(t *testing.T) {

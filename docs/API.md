@@ -10,9 +10,11 @@ Base URL: `http://localhost:8080` (or configured port via `--port`).
 
 | Method | Path | Description |
 | :--- | :--- | :--- |
+| `GET` | `/` | Embedded developer web dashboard (`embed.FS` HTML5 UI). |
 | `GET` | `/health` | Health check, service status, and runtime version. |
 | `GET` | `/api/v1/carriers` | List all supported carriers (with optional `?query=`). |
 | `GET` | `/tracking-carriers` | Alias for `/api/v1/carriers` (ParcelsApp compatibility). |
+| `GET` | `/api/v1/capabilities` | Carrier health & capability matrix (`mode`, `is_live_adapter`, `requires_postal_code`, `requires_auth`). |
 | `GET` | `/api/v1/detect?number=...` | Detect candidate carriers for a given tracking number. |
 | `GET` | `/api/v1/track?number=...` | Direct tracking query via GET parameters. |
 | `POST` | `/api/v1/track` | Track a shipment with JSON body. |
@@ -32,8 +34,8 @@ Verifies service availability.
 {
   "service": "open-parcels",
   "status": "ok",
-  "time": "2026-11-05T21:00:00Z",
-  "version": "1.0.0"
+  "time": "2026-11-15T18:00:00Z",
+  "version": "1.1.0"
 }
 ```
 
@@ -62,6 +64,46 @@ curl http://localhost:8080/api/v1/carriers?query=cainiao
       "type": "cross_border",
       "website": "https://global.cainiao.com",
       "tracking_url": "https://global.cainiao.com/detail.htm?mailNoList=%s"
+    }
+  ]
+}
+```
+
+---
+
+### 2.2b Carrier Capabilities Matrix (`GET /api/v1/capabilities`)
+
+Inspects all registered carrier adapters and returns their operational mode (`live_api`, `public_scraper`, or `catalog`) along with integration requirements. Consumed by the embedded web dashboard and mobile/API clients.
+
+**Query Parameters:**
+- `query` (optional): Filter carriers by name, slug, or country code.
+
+**Example Request:**
+```bash
+curl "http://localhost:8080/api/v1/capabilities?query=inpost"
+```
+
+**Response (200 OK):**
+```json
+{
+  "total": 3,
+  "carriers": [
+    {
+      "slug": "inpost-it",
+      "name": "InPost.it",
+      "country": "IT",
+      "country_name": "Italy",
+      "type": "logistics",
+      "website": "https://inpost.it",
+      "tracking_url": "https://inpost.it/trova-il-tuo-pacco?number={number}",
+      "mode": "live_api",
+      "status": "live_api",
+      "is_live_adapter": true,
+      "requires_postal_code": false,
+      "requires_auth": false,
+      "supports_proof_of_delivery": false,
+      "supports_live_api": true,
+      "supports_web_scraping": true
     }
   ]
 }
@@ -288,7 +330,7 @@ Common error codes:
 
 ### 5.1 Optional API Key Authentication
 
-By default, the server runs in open mode with no authentication required. When one or more API keys are configured, all endpoints except `/health` (kept open for Kubernetes/Docker readiness probes) require valid credentials.
+By default, the server runs in open mode with no authentication required. When one or more API keys are configured, all API endpoints except `/health` (kept open for Kubernetes/Docker readiness probes) and the static embedded web dashboard (`/` / `/index.html`) require valid credentials. The web dashboard includes a Settings modal to configure an `X-API-Key` locally in the browser.
 
 **Configuration:**
 - Environment variables:

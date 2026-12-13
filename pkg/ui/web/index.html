@@ -705,7 +705,7 @@
       <div>
         <div class="brand-title">OPEN PARCELS</div>
       </div>
-      <span class="brand-tag">v1.0.0</span>
+      <span class="brand-tag" id="appVersionBadge">{{VERSION}}</span>
     </div>
 
     <!-- Navigation Tabs -->
@@ -784,7 +784,7 @@
           <!-- Quick Test Chips -->
           <div class="quick-chips">
             <span class="chip-label">Quick Tests:</span>
-            <button type="button" class="chip" onclick="loadSample('75616714', 'inpost-italy', '')">InPost IT (75616714)</button>
+            <button type="button" class="chip" onclick="loadSample('75616714', 'inpost-it', '')">InPost IT (75616714)</button>
             <button type="button" class="chip" onclick="loadSample('LP00561234567890', 'cainiao', '')">Cainiao (LP00561...)</button>
             <button type="button" class="chip" onclick="loadSample('PQ4F6P07000000000000000', 'correos-spain', '28001')">Correos ES (PQ4F...)</button>
             <button type="button" class="chip" onclick="loadSample('0028700000000000000000', 'ctt-express', '28001')">CTT Express</button>
@@ -1050,6 +1050,12 @@
           const data = await res.json();
           dot.className = 'status-dot online';
           text.textContent = `Online (${elapsed}ms)`;
+          if (data.version) {
+            const badge = document.getElementById('appVersionBadge');
+            if (badge) {
+              badge.textContent = data.version.startsWith('v') ? data.version : 'v' + data.version;
+            }
+          }
         } else {
           dot.className = 'status-dot offline';
           text.textContent = `HTTP ${res.status}`;

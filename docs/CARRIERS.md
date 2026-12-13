@@ -20,6 +20,7 @@ Para máxima transparencia técnica con la comunidad y usuarios de producción, 
 | :--- | :--- | :---: | :---: | :--- | :---: |
 | **Cainiao Global** | `cainiao` | 🇨🇳 Global | 🟢 **Live API / Verified** | Ninguna (API pública) | ✅ Sí (Correos Express, CTT) |
 | **InPost / Mondial Relay** | `inpost`, `inpost-es` | 🇪🇸 Global | 🟢 **Live API / Verified** | Código postal (`-z`) | — |
+| **InPost Italy** | `inpost-it` | 🇮🇹 Italia | 🟢 **Live API / Verified** | Ninguna (ShipX + Astro SSR) | — |
 | **Correos Express** | `correosexpress` | 🇪🇸 España | 🟢 **Live API / Verified** | Ninguna (REST pública) | ✅ Sí (AliExpress 323) |
 | **Correos España** | `correos-spain` | 🇪🇸 España | 🟢 **Live API / Verified** | Ninguna (Localizador web) | ✅ Sí (Oficina / Fecha límite) |
 | **SEUR** | `seur` | 🇪🇸 España | 🟢 **Live API / Verified** | Código postal (`-z`) | — |

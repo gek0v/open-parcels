@@ -11,7 +11,7 @@ WORKDIR /src
 RUN apk add --no-cache git ca-certificates tzdata
 
 # Cache Go modules dependencies
-COPY go.mod ./
+COPY go.mod go.sum ./
 RUN go mod download || true
 
 # Copy application source code
@@ -20,7 +20,7 @@ COPY cmd/ ./cmd/
 COPY pkg/ ./pkg/
 
 # Compile statically linked binary with stripped debug symbols
-ARG VERSION=v1.0.0
+ARG VERSION=v1.1.0
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
     -ldflags="-s -w -X open-parcels/cmd.Version=${VERSION}" \
     -o /bin/open-parcels .

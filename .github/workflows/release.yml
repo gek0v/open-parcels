@@ -49,7 +49,7 @@ jobs:
         run: |
           VERSION=${GITHUB_REF#refs/tags/}
           if [ -z "$VERSION" ] || [ "$VERSION" = "refs/heads/main" ]; then
-            VERSION="v1.0.0"
+            VERSION="v1.1.0"
           fi
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
 
@@ -118,7 +118,7 @@ jobs:
         run: |
           TAG_NAME="${GITHUB_REF#refs/tags/}"
           if [ -z "$TAG_NAME" ] || [ "$TAG_NAME" = "refs/heads/main" ]; then
-            TAG_NAME="v1.0.0"
+            TAG_NAME="v1.1.0"
           fi
           VERSION_NUM="${TAG_NAME#v}"
           
