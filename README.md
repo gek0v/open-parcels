@@ -26,7 +26,7 @@
 ## ✨ Key Capabilities
 
 * **⚡ Sub-20µs Auto-Detection + Mathematical Checksums**: Validates barcodes across 1,500+ couriers using pre-filtered regex rules and checksum algorithms (**UPU S10 Mod 11**, **UPS 1Z Mod 10**, **IATA AWB Mod 7**, **ISO 6346 Ocean Containers**) with destination-country confidence boosting.
-* **🌐 Real Live & B2B Carrier Adapters**: Direct integrations for **InPost / InPost.it** (ShipX + Astro SSR hub enrichment), **Cainiao Global**, **Correos España**, **Correos Express**, **SEUR**, **GLS Spain**, **MRW**, **Nacex**, **CTT Express**, **YunExpress**, plus OAuth2/API Key B2B connectors for **DHL Express/Paket**, **UPS**, and **FedEx**.
+* **🌐 Real Live & B2B Carrier Adapters**: Direct integrations for **InPost / InPost.it** (ShipX + Astro SSR hub enrichment), **Cainiao Global**, **Correos España**, **Correos Express**, **SEUR**, **GLS Spain**, **MRW**, **Nacex**, **CTT Express**, **YunExpress**, plus OAuth2/API Key connectors for **DHL Express/Paket**, **UPS**, **FedEx**, and **Colissimo / La Poste**.
 * **🔀 Multi-Carrier Handover & Timezone Normalization**: Automatically chains international legs with domestic last-mile couriers (*e.g., Cainiao ➔ Correos Express*, *YunExpress ➔ CTT/Correos*), normalizes event timestamps across timezones, and deduplicates overlapping milestones.
 * **🖥️ Embedded Web Developer Dashboard (`GET /`)**: Zero-Node.js interactive inspector and live carrier capabilities matrix compiled straight into the Go binary via `embed.FS`.
 * **🔒 Production-Ready Daemon**: Pure-Go **SQLite** persistent cache (`modernc.org/sqlite`) with status-aware TTL, **Bearer / API Key** auth, token-bucket **rate limiting**, and **HMAC-SHA256 webhooks** with exponential retries and SSRF protection.
@@ -81,13 +81,14 @@ open-parcels serve --port 8080
 # Open http://localhost:8080 in your browser
 ```
 
-### Option 3: Docker
+### Option 3: Docker (GHCR or Local Build)
 
 ```bash
+# Run prebuilt multi-arch image from GitHub Container Registry:
+docker run --rm -p 8080:8080 ghcr.io/gek0v/open-parcels:latest
+
+# Or via docker compose / local build:
 docker compose up -d
-# Or build locally:
-docker build -t open-parcels:latest .
-docker run --rm -p 8080:8080 open-parcels:latest
 ```
 
 ### Option 4: Build from Source (`Go 1.23+`)
@@ -107,8 +108,8 @@ Open Parcels separates **real live adapters** from **heuristic catalog entries**
 | Tier | Integration Mode | Couriers | Requirements |
 | :--- | :--- | :--- | :--- |
 | 🟢 **Live Public** | REST API / SSR Scraper | **InPost** (`inpost`, `inpost-es`, `inpost-it`), **Cainiao** (`cainiao`), **Correos España** (`correos-spain`), **Correos Express** (`correosexpress`), **SEUR** (`seur`), **GLS Spain** (`asm-gls-spain`), **MRW** (`mrw-spain`), **Nacex** (`nacex-spain`), **CTT Express** (`ctt-express`), **YunExpress** (`yunexpress`) | Zero private keys (`-z <postal_code>` for InPost ES, SEUR, GLS) |
-| 🟡 **B2B Enterprise** | Official OAuth2 / API Key | **DHL Express** (`dhl-express`), **DHL Paket** (`dhl-parcel`), **UPS** (`ups`), **FedEx** (`fedex`) | `DHL_API_KEY`, `UPS_CLIENT_ID`/`SECRET`, `FEDEX_CLIENT_ID`/`SECRET` |
-| ⚪ **Catalog (+1,500)** | Detection & Checksum Rules | 1,500+ global couriers across 17 regional catalogs (USPS, Royal Mail, Colissimo, PostNL, Ocean ISO 6346, Air Cargo IATA) | Heuristic detection & tracking URL generation ([Contribute an adapter →](docs/CARRIER_GUIDE.md)) |
+| 🟡 **B2B / Auth API** | Official OAuth2 / API Key | **DHL Express** (`dhl-express`), **DHL Paket** (`dhl-parcel`), **UPS** (`ups`), **FedEx** (`fedex`), **Colissimo / La Poste** (`colissimo`, `la-poste`) | `DHL_API_KEY`, `UPS_CLIENT_ID`/`SECRET`, `FEDEX_CLIENT_ID`/`SECRET`, `LAPOSTE_API_KEY` |
+| ⚪ **Catalog (+1,500)** | Detection & Checksum Rules | 1,500+ global couriers across 17 regional catalogs (USPS, Royal Mail, PostNL, Ocean ISO 6346, Air Cargo IATA) | Heuristic detection & tracking URL generation ([Contribute an adapter →](docs/CARRIER_GUIDE.md)) |
 
 ---
 

@@ -1,0 +1,67 @@
+{
+  "lang": "en_GB",
+  "scope": "open",
+  "returnCode": 200,
+  "shipment": {
+    "idShip": "6A12345678901",
+    "urlDetail": "https://www.laposte.fr/outils/suivre-vos-envois?code=6A12345678901",
+    "holder": 4,
+    "product": "Colissimo Domicile - sans signature",
+    "isFinal": true,
+    "entryDate": "2026-12-09T14:20:00+01:00",
+    "deliveryDate": "2026-12-11T11:15:00+01:00",
+    "timeline": [
+      {
+        "id": 1,
+        "shortLabel": "Step 1",
+        "longLabel": "Your parcel is ready for shipment.",
+        "date": "2026-12-09T14:20:00+01:00",
+        "country": "FR",
+        "status": true,
+        "type": 1
+      },
+      {
+        "id": 5,
+        "shortLabel": "Step 5",
+        "longLabel": "Your parcel has been delivered.",
+        "date": "2026-12-11T11:15:00+01:00",
+        "country": "ES",
+        "status": true,
+        "type": 1
+      }
+    ],
+    "event": [
+      {
+        "code": "DI1",
+        "label": "Your parcel has been delivered.",
+        "date": "2026-12-11T11:15:00+01:00",
+        "site": "Madrid, ES"
+      },
+      {
+        "code": "MD2",
+        "label": "Your parcel is out for delivery.",
+        "date": "2026-12-11T08:10:00+01:00",
+        "site": "Madrid Distribution Hub"
+      },
+      {
+        "code": "ET1",
+        "label": "Your parcel is in transit on our logistics network.",
+        "date": "2026-12-10T18:30:00+01:00",
+        "site": "Plateforme Briarde, FR"
+      },
+      {
+        "code": "PC2",
+        "label": "Your parcel has been picked up by La Poste.",
+        "date": "2026-12-09T17:45:00+01:00",
+        "site": "Paris Centre, FR"
+      }
+    ],
+    "contextData": {
+      "originCountry": "FR",
+      "arrivalCountry": "ES",
+      "deliveryChoice": {
+        "deliveryChoice": 1
+      }
+    }
+  }
+}

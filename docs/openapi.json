@@ -1,8 +1,8 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Parcels API v4",
-    "version": "4.0.0",
+    "title": "Open Parcels API (Native v1 & ParcelsApp v4 Compatible)",
+    "version": "1.2.0",
     "description": "Track packages, shipments, freight references, containers, and air waybills worldwide through the Parcels API v4.\n\n## Start here: tracking lifecycle and FAQ\n\n**How is quota counted?** Quota is counted by unique valid `tracking_number` within the current billing cycle. Re-submitting the same tracking number during that cycle does not consume another shipment unit. The number counts once again in a new billing cycle.\n\n**What is `request_id`?** It identifies one asynchronous lookup and its result set. Poll `GET /trackings/{request_id}` until `done` is `true`. A request ID is not a shipment identifier or a permanent monitoring subscription. It is returned even when the request completes immediately from cache.\n\n**What is `expires_at`?** It is the expected retention boundary for that request record, approximately 30 minutes after its last update. It is not a delivery deadline. After the record is removed, GET returns HTTP 404; create a new request with the same tracking number for a later carrier check.\n\n**Do webhooks monitor a shipment for days or weeks?** No. `webhook_url` receives signed completion events for one POST request and then stops. For continuous monitoring, schedule a new `POST /trackings` at your preferred interval and include `webhook_url` each time. Re-posting the same tracking number within the billing cycle does not consume another unique-shipment quota unit.\n\n**What does `from_cache` mean?** Parcels already had data considered fresh for that carrier and returned it immediately. A cache-only request still has a `request_id`, `expires_at`, and `done: true`; it also sends `batch_completed` when a webhook URL was supplied.\n\n**How are timestamps and freight fields represented?** `Z` means UTC; an explicit offset such as `+05:30` preserves carrier-local time. When supplied upstream, shipment and event objects expose structured pieces, weight, volume, station, timezone, flight, milestone, and ULD fields. See the `Shipment`, `TrackingEvent`, and `FlightLeg` schemas below.\n\n## Air waybill (AWB) tracking\n\nSubmit an AWB in `shipments[].tracking_number` as `NNN-NNNNNNNN`: the three-digit airline prefix, a hyphen, and eight digits. Preserve leading zeros, for example `074-12345675` or `072-12345675`. Unhyphenated 11-digit AWBs are not reliably matched and may select another carrier or return no services. The cargo carrier's slug in `carrier_hint` is optional but does not replace the hyphenated number format. Parcels returns ordinary milestones in `shipment.states[]` and, when the carrier provides them, structured cargo measurements and flight-leg data.\n\n### Flight legs and schedule\n\nUse `results[].shipment.flight_legs[]` for the carrier-supplied route and flight plan. A leg can include `flight_number`, `origin`, `destination`, `scheduled_departure_date`, `scheduled_departure`, `scheduled_arrival`, `actual_departure`, and `actual_arrival`.\n\n`shipment.states[].date` is always the time of that tracking event. A BKG/Booked timestamp is never treated as scheduled departure. When a carrier provides only the flight date, Parcels returns `scheduled_departure_date` and omits `scheduled_departure` rather than inventing a time. The `Air cargo flight legs` response example and the mock request using AWB `157-52471764` with `carrier_hint: qatar-airways-cargo` demonstrate the contract.\n\nThe canonical human-facing documentation URL is `https://parcelsapp.com/developers/docs`. Raw OpenAPI, text, and mock resources remain under `/api-docs/*` for compatibility.",
     "contact": {
       "name": "Parcels",
@@ -11,6 +11,10 @@
     }
   },
   "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Local Open Parcels daemon"
+    },
     {
       "url": "/api-docs/mock/v4",
       "description": "Mock API. Try requests without an API key."
@@ -32,6 +36,10 @@
     {
       "name": "Webhooks",
       "description": "Signed request-scoped callbacks sent to your `webhook_url` when the submitted tracking request completes. They do not continue monitoring the shipment after that request; include `webhook_url` in each later scheduled POST."
+    },
+    {
+      "name": "Capabilities",
+      "description": "Inspect live carrier adapter availability, integration modes, and mobile parity contracts."
     }
   ],
   "paths": {
@@ -74,26 +82,32 @@
                   "summary": "trans-o-flex with postal code and house number",
                   "value": {
                     "language": "en",
-                    "shipments": [{
-                      "tracking_number": "REFERENCE-12345",
-                      "destination_country": "DE",
-                      "carrier_hint": "trans-o-flex",
-                      "postal_code": "69469",
-                      "additional_fields": {"house_number": "12"}
-                    }]
+                    "shipments": [
+                      {
+                        "tracking_number": "REFERENCE-12345",
+                        "destination_country": "DE",
+                        "carrier_hint": "trans-o-flex",
+                        "postal_code": "69469",
+                        "additional_fields": {
+                          "house_number": "12"
+                        }
+                      }
+                    ]
                   }
                 },
                 "seurWithRecipientDetails": {
                   "summary": "SEUR with destination postal code and recipient email",
                   "value": {
                     "language": "es",
-                    "shipments": [{
-                      "tracking_number": "12345678901234",
-                      "destination_country": "ES",
-                      "carrier_hint": "seur",
-                      "postal_code": "15006",
-                      "email": "recipient@example.com"
-                    }]
+                    "shipments": [
+                      {
+                        "tracking_number": "12345678901234",
+                        "destination_country": "ES",
+                        "carrier_hint": "seur",
+                        "postal_code": "15006",
+                        "email": "recipient@example.com"
+                      }
+                    ]
                   }
                 },
                 "airWaybill": {
@@ -319,7 +333,9 @@
                               "slug": "qatar-airways-cargo",
                               "name": "Qatar Airways Cargo"
                             },
-                            "detected": [0]
+                            "detected": [
+                              0
+                            ]
                           }
                         }
                       ]
@@ -372,18 +388,32 @@
                       "status": "completed",
                       "done": true,
                       "expires_at": "2026-09-24T07:00:00.000Z",
-                      "results": [{
-                        "tracking_number": "36150127630406",
-                        "state": "completed",
-                        "from_cache": false,
-                        "shipment": {
-                          "trackingId": "36150127630406",
-                          "error": "ADDITIONAL_FIELDS_REQUIRED",
-                          "accepted_fields": ["postal_code", "email", "phone"],
-                          "input_requirements": {"required": ["postal_code"], "any_of": ["email", "phone"]},
-                          "states": []
+                      "results": [
+                        {
+                          "tracking_number": "36150127630406",
+                          "state": "completed",
+                          "from_cache": false,
+                          "shipment": {
+                            "trackingId": "36150127630406",
+                            "error": "ADDITIONAL_FIELDS_REQUIRED",
+                            "accepted_fields": [
+                              "postal_code",
+                              "email",
+                              "phone"
+                            ],
+                            "input_requirements": {
+                              "required": [
+                                "postal_code"
+                              ],
+                              "any_of": [
+                                "email",
+                                "phone"
+                              ]
+                            },
+                            "states": []
+                          }
                         }
-                      }]
+                      ]
                     }
                   }
                 }
@@ -834,24 +864,160 @@
         "operationId": "listTrackingCarriers",
         "summary": "List carrier slugs accepted by carrier_hint",
         "description": "Returns the versioned catalog of runtime carrier slugs that can be selected explicitly with `shipments[].carrier_hint` in `POST /trackings`. Verified carrier input rules appear as `input_requirements`: `required` fields are needed for every lookup, `any_of` means provide at least one listed field in addition to required fields, and `conditional` fields may be requested for some shipments. For SEUR, send destination `postal_code` plus the recipient `email` or `phone` registered with SEUR. These names are exact paths in a `POST /trackings` shipment item, such as `postal_code` or `additional_fields.house_number`. A pair of conditional fields may need to be supplied together for a particular lookup, such as Dole container tracking with vessel and voyage. When `input_requirements` is absent, no complete input rule has been published for that carrier; do not infer that it never needs additional fields. Tracking results and webhooks omit interactive required-field prompt events. This catalog is independent of delivery-estimate transport modes: a carrier can be available here without being eligible for `POST /delivery-estimates`. Results are localized, searchable, and cursor-paginated.",
-        "tags": ["Tracking"],
-        "security": [{"bearerAuth": []}],
+        "tags": [
+          "Tracking"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          {"name": "query", "in": "query", "schema": {"type": "string"}, "description": "Optional case-insensitive carrier name or slug search.", "example": "Yinrui"},
-          {"name": "language", "in": "query", "schema": {"type": "string", "enum": ["en", "ru"], "default": "en"}},
-          {"name": "cursor", "in": "query", "schema": {"type": "string"}, "description": "Opaque `next_cursor` returned by the preceding page. A cursor is valid only for its catalog version and query."},
-          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 500, "default": 100}}
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional case-insensitive carrier name or slug search.",
+            "example": "Yinrui"
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ru"
+              ],
+              "default": "en"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Opaque `next_cursor` returned by the preceding page. A cursor is valid only for its catalog version and query."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
         ],
         "responses": {
-          "200": {"description": "A page of manually selectable tracking carriers.", "headers": {"ETag": {"description": "Hash of this response page for conditional requests.", "schema": {"type": "string"}}, "Cache-Control": {"description": "Client cache policy for the deployment-stable catalog.", "schema": {"type": "string"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TrackingCarrierCatalogResponse"}, "examples": {"yinrui": {"summary": "Search for the Yinrui tracking slug", "value": {"query": "Yinrui", "language": "en", "carriers": [{"slug": "yinrui", "name": "Yinrui"}], "total_matches": 1, "next_cursor": null, "has_more": false, "catalog_version": "bf6d437845592692881e4ff4"}}}}}},
-          "304": {"description": "Catalog page has not changed for the supplied If-None-Match value."},
-          "400": {"description": "Cursor is malformed, stale, or belongs to another catalog version.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "401": {"description": "Missing or invalid API key.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "402": {"description": "Subscription is inactive.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "403": {"description": "Account or subscription cannot use the endpoint.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "429": {"description": "Too many requests.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+          "200": {
+            "description": "A page of manually selectable tracking carriers.",
+            "headers": {
+              "ETag": {
+                "description": "Hash of this response page for conditional requests.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "Client cache policy for the deployment-stable catalog.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackingCarrierCatalogResponse"
+                },
+                "examples": {
+                  "yinrui": {
+                    "summary": "Search for the Yinrui tracking slug",
+                    "value": {
+                      "query": "Yinrui",
+                      "language": "en",
+                      "carriers": [
+                        {
+                          "slug": "yinrui",
+                          "name": "Yinrui"
+                        }
+                      ],
+                      "total_matches": 1,
+                      "next_cursor": null,
+                      "has_more": false,
+                      "catalog_version": "bf6d437845592692881e4ff4"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Catalog page has not changed for the supplied If-None-Match value."
+          },
+          "400": {
+            "description": "Cursor is malformed, stale, or belongs to another catalog version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Subscription is inactive.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account or subscription cannot use the endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
         },
-        "x-codeSamples": [{"lang": "curl", "label": "cURL", "source": "curl \"https://parcelsapp.com/api/v4/tracking-carriers?query=Yinrui\" \\\n  -H \"Authorization: Bearer <YOUR_API_KEY>\""}]
+        "x-codeSamples": [
+          {
+            "lang": "curl",
+            "label": "cURL",
+            "source": "curl \"https://parcelsapp.com/api/v4/tracking-carriers?query=Yinrui\" \\\n  -H \"Authorization: Bearer <YOUR_API_KEY>\""
+          }
+        ]
       }
     },
     "/delivery-estimates": {
@@ -860,37 +1026,142 @@
         "summary": "Forecast delivery time (beta)",
         "description": "Beta endpoint. Returns a statistical delivery-time estimate without starting carrier tracking or consuming tracking quota.\n\n**Minimum input per shipment**\n\n- `carrier_slug` (find it with `GET /carriers`)\n- `transport_mode` returned for that carrier\n- `origin.country_code`\n- `destination.country_code`\n\nAdd city/state, a real IATA airport, or an official UN/LOCODE only when known. For a shipment already in transit, supply exactly one of `accepted_at`, `shipped_at`, or `elapsed_days` to receive a remaining-time estimate. Most callers should omit `completion_scope`; the API chooses the normal boundary for the selected mode.\n\nRead `estimate.median_days`, `estimate.typical_days`, and `confidence.level` first. For progress requests also read `estimate.remaining_status`. `estimated` means the right-censored risk set supports a remaining window. `insufficient_censored_data` or `insufficient_tail_data` means the API deliberately withheld an optimistic remaining ETA; the total-duration estimate remains available. If route history itself is insufficient, the item returns `INSUFFICIENT_DATA`. Exact ocean port requests never degrade to a country/global estimate.",
         "x-beta": true,
-        "tags": ["Delivery Estimates"],
-        "security": [{"bearerAuth": []}],
+        "tags": [
+          "Delivery Estimates"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {"$ref": "#/components/schemas/DeliveryEstimateRequest"},
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryEstimateRequest"
+              },
               "examples": {
                 "parcel": {
                   "summary": "OnTrac parcel within the United States",
-                  "value": {"shipments": [{"client_reference": "parcel-456", "carrier_slug": "ontrac", "transport_mode": "parcel", "origin": {"country_code": "US", "admin1_code": "US-CA", "city": "Los Angeles"}, "destination": {"country_code": "US", "admin1_code": "US-WA", "city": "Seattle"}}]}
+                  "value": {
+                    "shipments": [
+                      {
+                        "client_reference": "parcel-456",
+                        "carrier_slug": "ontrac",
+                        "transport_mode": "parcel",
+                        "origin": {
+                          "country_code": "US",
+                          "admin1_code": "US-CA",
+                          "city": "Los Angeles"
+                        },
+                        "destination": {
+                          "country_code": "US",
+                          "admin1_code": "US-WA",
+                          "city": "Seattle"
+                        }
+                      }
+                    ]
+                  }
                 },
                 "expressParcel": {
                   "summary": "DHL Express from Germany to the United States",
-                  "value": {"shipments": [{"client_reference": "order-123", "carrier_slug": "dhl-express", "transport_mode": "express", "origin": {"country_code": "DE", "admin1_code": "DE-BE", "city": "Berlin"}, "destination": {"country_code": "US", "admin1_code": "US-NY", "city": "New York"}, "shipped_at": "2026-07-18T10:00:00Z"}]}
+                  "value": {
+                    "shipments": [
+                      {
+                        "client_reference": "order-123",
+                        "carrier_slug": "dhl-express",
+                        "transport_mode": "express",
+                        "origin": {
+                          "country_code": "DE",
+                          "admin1_code": "DE-BE",
+                          "city": "Berlin"
+                        },
+                        "destination": {
+                          "country_code": "US",
+                          "admin1_code": "US-NY",
+                          "city": "New York"
+                        },
+                        "shipped_at": "2026-07-18T10:00:00Z"
+                      }
+                    ]
+                  }
                 },
                 "postalUPU": {
                   "summary": "UPU postal item handled by Emirates Post",
-                  "value": {"shipments": [{"carrier_slug": "emirates-post-group", "transport_mode": "postal", "origin": {"country_code": "AE"}, "destination": {"country_code": "US"}}]}
+                  "value": {
+                    "shipments": [
+                      {
+                        "carrier_slug": "emirates-post-group",
+                        "transport_mode": "postal",
+                        "origin": {
+                          "country_code": "AE"
+                        },
+                        "destination": {
+                          "country_code": "US"
+                        }
+                      }
+                    ]
+                  }
                 },
                 "roadFreight": {
                   "summary": "Sutton road freight between US states and cities",
-                  "value": {"shipments": [{"carrier_slug": "sutton-transport", "transport_mode": "road_freight", "origin": {"country_code": "US", "admin1_code": "US-MN", "city": "Duluth"}, "destination": {"country_code": "US", "admin1_code": "US-IL", "city": "Chicago"}}]}
+                  "value": {
+                    "shipments": [
+                      {
+                        "carrier_slug": "sutton-transport",
+                        "transport_mode": "road_freight",
+                        "origin": {
+                          "country_code": "US",
+                          "admin1_code": "US-MN",
+                          "city": "Duluth"
+                        },
+                        "destination": {
+                          "country_code": "US",
+                          "admin1_code": "US-IL",
+                          "city": "Chicago"
+                        }
+                      }
+                    ]
+                  }
                 },
                 "airCargo": {
                   "summary": "Saudia AWB airport-to-airport",
-                  "value": {"shipments": [{"carrier_slug": "saudia-airlines-cargo", "transport_mode": "air_cargo", "origin": {"country_code": "SA", "iata": "JED"}, "destination": {"country_code": "GB", "iata": "LHR"}}]}
+                  "value": {
+                    "shipments": [
+                      {
+                        "carrier_slug": "saudia-airlines-cargo",
+                        "transport_mode": "air_cargo",
+                        "origin": {
+                          "country_code": "SA",
+                          "iata": "JED"
+                        },
+                        "destination": {
+                          "country_code": "GB",
+                          "iata": "LHR"
+                        }
+                      }
+                    ]
+                  }
                 },
                 "oceanContainer": {
                   "summary": "MSC container port-to-port",
-                  "value": {"shipments": [{"carrier_slug": "msc", "transport_mode": "ocean_container", "origin": {"country_code": "SG", "unlocode": "SGSIN"}, "destination": {"country_code": "NL", "unlocode": "NLRTM"}}]}
+                  "value": {
+                    "shipments": [
+                      {
+                        "carrier_slug": "msc",
+                        "transport_mode": "ocean_container",
+                        "origin": {
+                          "country_code": "SG",
+                          "unlocode": "SGSIN"
+                        },
+                        "destination": {
+                          "country_code": "NL",
+                          "unlocode": "NLRTM"
+                        }
+                      }
+                    ]
+                  }
                 }
               }
             }
@@ -901,41 +1172,302 @@
             "description": "One result per input item. Most integrations only need median_days, typical_days, and confidence.level. Insufficient data is a per-item result, so mixed batches remain HTTP 200.",
             "content": {
               "application/json": {
-                "schema": {"$ref": "#/components/schemas/DeliveryEstimateResponse"},
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryEstimateResponse"
+                },
                 "examples": {
                   "exactRoute": {
                     "summary": "Carrier route has enough history",
-                    "value": {"results": [{"client_reference": "order-123", "carrier_slug": "dhl-express", "transport_mode": "express", "completion_scope": "carrier_acceptance_to_delivery", "route_scope_used": "carrier_country_pair", "route": {"origin_dimension": "country", "origin_key": "DE", "destination_dimension": "country", "destination_key": "US", "carrier_specific": true}, "estimate": {"mean_days": 3.4, "median_days": 3.13, "typical_days": {"min": 2.13, "max": 5.13}, "remaining_status": "estimated", "remaining_days": {"mean": null, "median": 1.88, "min": 0.88, "max": 3.88}, "estimated_delivery_at": {"from": "2026-07-21T09:00:00Z", "to": "2026-07-24T09:00:00Z"}}, "confidence": {"level": "medium", "score": 0.72, "sample_count": 184, "effective_sample_count": 126.4, "remaining_effective_sample_count": 42, "minimum_remaining_effective_sample_count": 22, "survival_subject_count": 211, "survival_completed_count": 169, "survival_censored_count": 42, "survival_risk_set": 42, "survival_minimum_subject_count": 100, "survival_minimum_completed_count": 30, "survival_cohort_age_days": 150, "survival_minimum_maturation_days": 120, "lookback_days": 365, "last_observation_at": "2026-07-17T09:20:00Z", "freshness_days": 2.1, "fallback_level": 4}, "model": {"version": "delivery-forecast-v1.2", "unit": "calendar_days", "histogram_bucket_hours": 6, "remaining_method": "kaplan_meier_right_censored_v1"}}], "generated_at": "2026-07-20T12:00:00Z", "model_version": "delivery-forecast-v1.2"}
+                    "value": {
+                      "results": [
+                        {
+                          "client_reference": "order-123",
+                          "carrier_slug": "dhl-express",
+                          "transport_mode": "express",
+                          "completion_scope": "carrier_acceptance_to_delivery",
+                          "route_scope_used": "carrier_country_pair",
+                          "route": {
+                            "origin_dimension": "country",
+                            "origin_key": "DE",
+                            "destination_dimension": "country",
+                            "destination_key": "US",
+                            "carrier_specific": true
+                          },
+                          "estimate": {
+                            "mean_days": 3.4,
+                            "median_days": 3.13,
+                            "typical_days": {
+                              "min": 2.13,
+                              "max": 5.13
+                            },
+                            "remaining_status": "estimated",
+                            "remaining_days": {
+                              "mean": null,
+                              "median": 1.88,
+                              "min": 0.88,
+                              "max": 3.88
+                            },
+                            "estimated_delivery_at": {
+                              "from": "2026-07-21T09:00:00Z",
+                              "to": "2026-07-24T09:00:00Z"
+                            }
+                          },
+                          "confidence": {
+                            "level": "medium",
+                            "score": 0.72,
+                            "sample_count": 184,
+                            "effective_sample_count": 126.4,
+                            "remaining_effective_sample_count": 42,
+                            "minimum_remaining_effective_sample_count": 22,
+                            "survival_subject_count": 211,
+                            "survival_completed_count": 169,
+                            "survival_censored_count": 42,
+                            "survival_risk_set": 42,
+                            "survival_minimum_subject_count": 100,
+                            "survival_minimum_completed_count": 30,
+                            "survival_cohort_age_days": 150,
+                            "survival_minimum_maturation_days": 120,
+                            "lookback_days": 365,
+                            "last_observation_at": "2026-07-17T09:20:00Z",
+                            "freshness_days": 2.1,
+                            "fallback_level": 4
+                          },
+                          "model": {
+                            "version": "delivery-forecast-v1.2",
+                            "unit": "calendar_days",
+                            "histogram_bucket_hours": 6,
+                            "remaining_method": "kaplan_meier_right_censored_v1"
+                          }
+                        }
+                      ],
+                      "generated_at": "2026-07-20T12:00:00Z",
+                      "model_version": "delivery-forecast-v1.2"
+                    }
                   },
                   "fallbackRoute": {
                     "summary": "Explicit cross-carrier mode fallback",
-                    "value": {"results": [{"carrier_slug": "msc", "transport_mode": "ocean_container", "completion_scope": "port_to_port", "route_scope_used": "mode_country_pair", "route": {"origin_dimension": "country", "origin_key": "SG", "destination_dimension": "country", "destination_key": "NL", "carrier_specific": false}, "estimate": {"mean_days": 25.8, "median_days": 24.13, "typical_days": {"min": 19.13, "max": 35.13}, "remaining_status": "not_requested", "remaining_days": null, "estimated_delivery_at": null}, "confidence": {"level": "low", "score": 0.48, "sample_count": 31, "effective_sample_count": 24.7, "lookback_days": 1095, "last_observation_at": "2026-07-03T12:00:00Z", "freshness_days": 16, "fallback_level": 5}, "model": {"version": "delivery-forecast-v1.2", "unit": "calendar_days", "histogram_bucket_hours": 6, "remaining_method": "completed_tail_guard_v1"}}], "generated_at": "2026-07-20T12:00:00Z", "model_version": "delivery-forecast-v1.2"}
+                    "value": {
+                      "results": [
+                        {
+                          "carrier_slug": "msc",
+                          "transport_mode": "ocean_container",
+                          "completion_scope": "port_to_port",
+                          "route_scope_used": "mode_country_pair",
+                          "route": {
+                            "origin_dimension": "country",
+                            "origin_key": "SG",
+                            "destination_dimension": "country",
+                            "destination_key": "NL",
+                            "carrier_specific": false
+                          },
+                          "estimate": {
+                            "mean_days": 25.8,
+                            "median_days": 24.13,
+                            "typical_days": {
+                              "min": 19.13,
+                              "max": 35.13
+                            },
+                            "remaining_status": "not_requested",
+                            "remaining_days": null,
+                            "estimated_delivery_at": null
+                          },
+                          "confidence": {
+                            "level": "low",
+                            "score": 0.48,
+                            "sample_count": 31,
+                            "effective_sample_count": 24.7,
+                            "lookback_days": 1095,
+                            "last_observation_at": "2026-07-03T12:00:00Z",
+                            "freshness_days": 16,
+                            "fallback_level": 5
+                          },
+                          "model": {
+                            "version": "delivery-forecast-v1.2",
+                            "unit": "calendar_days",
+                            "histogram_bucket_hours": 6,
+                            "remaining_method": "completed_tail_guard_v1"
+                          }
+                        }
+                      ],
+                      "generated_at": "2026-07-20T12:00:00Z",
+                      "model_version": "delivery-forecast-v1.2"
+                    }
                   },
                   "insufficientRemainingTail": {
                     "summary": "Total history exists, but an overdue remaining ETA is withheld",
-                    "value": {"results": [{"carrier_slug": "sutton-transport", "transport_mode": "road_freight", "completion_scope": "carrier_acceptance_to_delivery", "route_scope_used": "mode_country_pair", "route": {"origin_dimension": "country", "origin_key": "US", "destination_dimension": "country", "destination_key": "US", "carrier_specific": false}, "estimate": {"mean_days": 4.8, "median_days": 4.13, "typical_days": {"min": 1.63, "max": 7.88}, "remaining_status": "insufficient_censored_data", "remaining_days": null, "estimated_delivery_at": null}, "confidence": {"level": "medium", "score": 0.61, "sample_count": 373, "effective_sample_count": 241.2, "remaining_effective_sample_count": 4, "minimum_remaining_effective_sample_count": 41, "survival_subject_count": 410, "survival_completed_count": 330, "survival_censored_count": 80, "survival_risk_set": 4, "survival_minimum_subject_count": 100, "survival_minimum_completed_count": 30, "survival_cohort_age_days": 40, "survival_minimum_maturation_days": 120, "lookback_days": 540, "last_observation_at": "2026-07-18T08:00:00Z", "freshness_days": 1.2, "fallback_level": 5}, "model": {"version": "delivery-forecast-v1.2", "unit": "calendar_days", "histogram_bucket_hours": 6, "remaining_method": "kaplan_meier_right_censored_v1"}}], "generated_at": "2026-07-20T12:00:00Z", "model_version": "delivery-forecast-v1.2"}
+                    "value": {
+                      "results": [
+                        {
+                          "carrier_slug": "sutton-transport",
+                          "transport_mode": "road_freight",
+                          "completion_scope": "carrier_acceptance_to_delivery",
+                          "route_scope_used": "mode_country_pair",
+                          "route": {
+                            "origin_dimension": "country",
+                            "origin_key": "US",
+                            "destination_dimension": "country",
+                            "destination_key": "US",
+                            "carrier_specific": false
+                          },
+                          "estimate": {
+                            "mean_days": 4.8,
+                            "median_days": 4.13,
+                            "typical_days": {
+                              "min": 1.63,
+                              "max": 7.88
+                            },
+                            "remaining_status": "insufficient_censored_data",
+                            "remaining_days": null,
+                            "estimated_delivery_at": null
+                          },
+                          "confidence": {
+                            "level": "medium",
+                            "score": 0.61,
+                            "sample_count": 373,
+                            "effective_sample_count": 241.2,
+                            "remaining_effective_sample_count": 4,
+                            "minimum_remaining_effective_sample_count": 41,
+                            "survival_subject_count": 410,
+                            "survival_completed_count": 330,
+                            "survival_censored_count": 80,
+                            "survival_risk_set": 4,
+                            "survival_minimum_subject_count": 100,
+                            "survival_minimum_completed_count": 30,
+                            "survival_cohort_age_days": 40,
+                            "survival_minimum_maturation_days": 120,
+                            "lookback_days": 540,
+                            "last_observation_at": "2026-07-18T08:00:00Z",
+                            "freshness_days": 1.2,
+                            "fallback_level": 5
+                          },
+                          "model": {
+                            "version": "delivery-forecast-v1.2",
+                            "unit": "calendar_days",
+                            "histogram_bucket_hours": 6,
+                            "remaining_method": "kaplan_meier_right_censored_v1"
+                          }
+                        }
+                      ],
+                      "generated_at": "2026-07-20T12:00:00Z",
+                      "model_version": "delivery-forecast-v1.2"
+                    }
                   },
                   "insufficientData": {
                     "summary": "No bucket reaches the safety floor",
-                    "value": {"results": [{"carrier_slug": "sutton-transport", "transport_mode": "road_freight", "completion_scope": "carrier_acceptance_to_delivery", "error": {"code": "INSUFFICIENT_DATA", "message": "Not enough completed journeys are available for this carrier, mode, scope, and route.", "available_sample_count": 3, "minimum_sample_count": 8}}], "generated_at": "2026-07-20T12:00:00Z", "model_version": "delivery-forecast-v1.2"}
+                    "value": {
+                      "results": [
+                        {
+                          "carrier_slug": "sutton-transport",
+                          "transport_mode": "road_freight",
+                          "completion_scope": "carrier_acceptance_to_delivery",
+                          "error": {
+                            "code": "INSUFFICIENT_DATA",
+                            "message": "Not enough completed journeys are available for this carrier, mode, scope, and route.",
+                            "available_sample_count": 3,
+                            "minimum_sample_count": 8
+                          }
+                        }
+                      ],
+                      "generated_at": "2026-07-20T12:00:00Z",
+                      "model_version": "delivery-forecast-v1.2"
+                    }
                   }
                 }
               }
             }
           },
-          "400": {"description": "Invalid carrier, mode, scope, location code, date, or batch.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "401": {"description": "Missing or invalid API key.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "402": {"description": "Subscription is inactive.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "403": {"description": "Account or subscription cannot use the endpoint.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "404": {"description": "Beta endpoint is disabled by the production feature flag.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "429": {"description": "Too many requests.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "500": {"description": "Unexpected server error.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+          "400": {
+            "description": "Invalid carrier, mode, scope, location code, date, or batch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Subscription is inactive.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account or subscription cannot use the endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Beta endpoint is disabled by the production feature flag.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
         },
         "x-codeSamples": [
-          {"lang": "curl", "label": "cURL", "source": "curl -X POST \"https://parcelsapp.com/api/v4/delivery-estimates\" \\\n  -H \"Authorization: Bearer <YOUR_API_KEY>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"shipments\":[{\"carrier_slug\":\"sutton-transport\",\"transport_mode\":\"road_freight\",\"origin\":{\"country_code\":\"US\",\"admin1_code\":\"US-MN\",\"city\":\"Duluth\"},\"destination\":{\"country_code\":\"US\",\"admin1_code\":\"US-IL\",\"city\":\"Chicago\"}}]}'"},
-          {"lang": "JavaScript", "label": "JavaScript", "source": "const response = await fetch('https://parcelsapp.com/api/v4/delivery-estimates', {\n  method: 'POST',\n  headers: {Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json'},\n  body: JSON.stringify({shipments: [{carrier_slug: 'saudia-airlines-cargo', transport_mode: 'air_cargo', origin: {country_code: 'SA', iata: 'JED'}, destination: {country_code: 'GB', iata: 'LHR'}}]})\n});\nconsole.log(await response.json());"},
-          {"lang": "Python", "label": "Python", "source": "import requests\n\nresponse = requests.post(\n    'https://parcelsapp.com/api/v4/delivery-estimates',\n    headers={'Authorization': f'Bearer {api_key}'},\n    json={'shipments': [{'carrier_slug': 'emirates-post-group', 'transport_mode': 'postal', 'origin': {'country_code': 'AE'}, 'destination': {'country_code': 'US'}}]}\n)\nprint(response.json())"},
-          {"lang": "PHP", "label": "PHP", "source": "<?php\n$body = json_encode(['shipments' => [['carrier_slug' => 'msc', 'transport_mode' => 'ocean_container', 'origin' => ['country_code' => 'SG', 'unlocode' => 'SGSIN'], 'destination' => ['country_code' => 'NL', 'unlocode' => 'NLRTM']]]]);\n$ch = curl_init('https://parcelsapp.com/api/v4/delivery-estimates');\ncurl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $apiKey, 'Content-Type: application/json'], CURLOPT_POSTFIELDS => $body]);\nprint_r(json_decode(curl_exec($ch), true));\n?>"}
+          {
+            "lang": "curl",
+            "label": "cURL",
+            "source": "curl -X POST \"https://parcelsapp.com/api/v4/delivery-estimates\" \\\n  -H \"Authorization: Bearer <YOUR_API_KEY>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"shipments\":[{\"carrier_slug\":\"sutton-transport\",\"transport_mode\":\"road_freight\",\"origin\":{\"country_code\":\"US\",\"admin1_code\":\"US-MN\",\"city\":\"Duluth\"},\"destination\":{\"country_code\":\"US\",\"admin1_code\":\"US-IL\",\"city\":\"Chicago\"}}]}'"
+          },
+          {
+            "lang": "JavaScript",
+            "label": "JavaScript",
+            "source": "const response = await fetch('https://parcelsapp.com/api/v4/delivery-estimates', {\n  method: 'POST',\n  headers: {Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json'},\n  body: JSON.stringify({shipments: [{carrier_slug: 'saudia-airlines-cargo', transport_mode: 'air_cargo', origin: {country_code: 'SA', iata: 'JED'}, destination: {country_code: 'GB', iata: 'LHR'}}]})\n});\nconsole.log(await response.json());"
+          },
+          {
+            "lang": "Python",
+            "label": "Python",
+            "source": "import requests\n\nresponse = requests.post(\n    'https://parcelsapp.com/api/v4/delivery-estimates',\n    headers={'Authorization': f'Bearer {api_key}'},\n    json={'shipments': [{'carrier_slug': 'emirates-post-group', 'transport_mode': 'postal', 'origin': {'country_code': 'AE'}, 'destination': {'country_code': 'US'}}]}\n)\nprint(response.json())"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP",
+            "source": "<?php\n$body = json_encode(['shipments' => [['carrier_slug' => 'msc', 'transport_mode' => 'ocean_container', 'origin' => ['country_code' => 'SG', 'unlocode' => 'SGSIN'], 'destination' => ['country_code' => 'NL', 'unlocode' => 'NLRTM']]]]);\n$ch = curl_init('https://parcelsapp.com/api/v4/delivery-estimates');\ncurl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $apiKey, 'Content-Type: application/json'], CURLOPT_POSTFIELDS => $body]);\nprint_r(json_decode(curl_exec($ch), true));\n?>"
+          }
         ]
       }
     },
@@ -945,21 +1477,123 @@
         "summary": "Find canonical carrier slugs (beta)",
         "description": "Beta companion to delivery estimates. Searches carrier names and aliases for use in delivery-estimate requests. `transport_modes` lists only the modes supported by that canonical carrier; callers must use one of those values. Ambiguous names such as a global network with several country branches are returned as separate canonical slugs.",
         "x-beta": true,
-        "tags": ["Delivery Estimates"],
-        "security": [{"bearerAuth": []}],
+        "tags": [
+          "Delivery Estimates"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          {"name": "query", "in": "query", "schema": {"type": "string"}, "example": "Rhenus"},
-          {"name": "transport_mode", "in": "query", "schema": {"$ref": "#/components/schemas/TransportMode"}},
-          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20}}
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Rhenus"
+          },
+          {
+            "name": "transport_mode",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TransportMode"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
         ],
         "responses": {
-          "200": {"description": "Matching carriers.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeliveryEstimateCarrierSearchResponse"}, "examples": {"roadFreight": {"summary": "Sutton Transport is road freight, not parcel", "value": {"query": "Sutton Transport", "transport_mode": "road_freight", "carriers": [{"slug": "sutton-transport", "name": "Sutton Transport", "aliases": ["Sutton Transport"], "transport_modes": ["road_freight"]}], "total_matches": 1, "has_more": false}}}}}},
-          "400": {"description": "Invalid transport mode or a mode not supported by the selected carrier.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "401": {"description": "Missing or invalid API key.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "404": {"description": "Beta endpoint is disabled by the production feature flag.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}},
-          "429": {"description": "Too many requests.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
+          "200": {
+            "description": "Matching carriers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryEstimateCarrierSearchResponse"
+                },
+                "examples": {
+                  "roadFreight": {
+                    "summary": "Sutton Transport is road freight, not parcel",
+                    "value": {
+                      "query": "Sutton Transport",
+                      "transport_mode": "road_freight",
+                      "carriers": [
+                        {
+                          "slug": "sutton-transport",
+                          "name": "Sutton Transport",
+                          "aliases": [
+                            "Sutton Transport"
+                          ],
+                          "transport_modes": [
+                            "road_freight"
+                          ]
+                        }
+                      ],
+                      "total_matches": 1,
+                      "has_more": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid transport mode or a mode not supported by the selected carrier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Beta endpoint is disabled by the production feature flag.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
         },
-        "x-codeSamples": [{"lang": "curl", "label": "cURL", "source": "curl \"https://parcelsapp.com/api/v4/carriers?query=Rhenus&transport_mode=road_freight\" \\\n  -H \"Authorization: Bearer <YOUR_API_KEY>\""}]
+        "x-codeSamples": [
+          {
+            "lang": "curl",
+            "label": "cURL",
+            "source": "curl \"https://parcelsapp.com/api/v4/carriers?query=Rhenus&transport_mode=road_freight\" \\\n  -H \"Authorization: Bearer <YOUR_API_KEY>\""
+          }
+        ]
       }
     },
     "/parcels-webhook": {
@@ -1187,6 +1821,438 @@
           }
         ]
       }
+    },
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Service health check",
+        "tags": [
+          "Capabilities"
+        ],
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "service",
+                    "version",
+                    "time"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "service": {
+                      "type": "string",
+                      "example": "open-parcels"
+                    },
+                    "version": {
+                      "type": "string",
+                      "example": "1.2.0"
+                    },
+                    "time": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/capabilities": {
+      "get": {
+        "operationId": "getCarrierCapabilities",
+        "summary": "Carrier health and capabilities matrix",
+        "description": "Returns operational mode (`live_api`, `public_scraper`, `catalog`) and adapter capabilities for all registered couriers. Stable contract for `open-parcels-app` v1.6.0+ and the embedded web dashboard.",
+        "tags": [
+          "Capabilities"
+        ],
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "description": "Optional substring filter over slug, name, country, or country_name.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Capabilities matrix response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilitiesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/carriers": {
+      "get": {
+        "operationId": "listCarriersV1",
+        "summary": "List supported carriers",
+        "tags": [
+          "Capabilities"
+        ],
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Carrier metadata list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "total",
+                    "carriers"
+                  ],
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "carriers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/detect": {
+      "get": {
+        "operationId": "detectCarrierV1",
+        "summary": "Auto-detect candidate carriers for a tracking number",
+        "tags": [
+          "Tracking"
+        ],
+        "parameters": [
+          {
+            "name": "number",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranked candidate matches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1DetectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing tracking number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/track": {
+      "get": {
+        "operationId": "trackShipmentV1Get",
+        "summary": "Track shipment via GET query parameters",
+        "tags": [
+          "Tracking"
+        ],
+        "parameters": [
+          {
+            "name": "number",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "carrier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "postal_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "en"
+            }
+          },
+          {
+            "name": "mock",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "force_refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unified shipment payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Shipment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "MISSING_NUMBER or INVALID_JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SHIPMENT_NOT_FOUND or TRACKING_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "POSTAL_CODE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "CARRIER_RATE_LIMITED or TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "CARRIER_NOT_IMPLEMENTED (catalog-only or missing auth credentials)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SCRAPER_ERROR (`ErrScraperSchemaChanged`) or CARRIER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CARRIER_BLOCKED (`ErrCarrierBlocked`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "trackShipmentV1Post",
+        "summary": "Track shipment via JSON body",
+        "tags": [
+          "Tracking"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1TrackRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Unified shipment payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Shipment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "MISSING_NUMBER or INVALID_JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SHIPMENT_NOT_FOUND or TRACKING_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "POSTAL_CODE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "CARRIER_RATE_LIMITED or TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "CARRIER_NOT_IMPLEMENTED (catalog-only or missing auth credentials)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SCRAPER_ERROR (`ErrScraperSchemaChanged`) or CARRIER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CARRIER_BLOCKED (`ErrCarrierBlocked`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1201,16 +2267,29 @@
       "TransportMode": {
         "type": "string",
         "description": "Concrete transport mode. Forecast fallback never crosses this boundary.",
-        "enum": ["parcel", "postal", "express", "road_freight", "air_cargo", "ocean_container"]
+        "enum": [
+          "parcel",
+          "postal",
+          "express",
+          "road_freight",
+          "air_cargo",
+          "ocean_container"
+        ]
       },
       "TrackingInputFieldName": {
         "type": "string",
         "description": "Exact field path in one POST /trackings shipment item.",
         "enum": [
-          "destination_country", "postal_code", "email", "phone",
-          "additional_fields.house_number", "additional_fields.bc_code",
-          "additional_fields.address_key", "additional_fields.consignee_info",
-          "additional_fields.customer_token", "additional_fields.vessel",
+          "destination_country",
+          "postal_code",
+          "email",
+          "phone",
+          "additional_fields.house_number",
+          "additional_fields.bc_code",
+          "additional_fields.address_key",
+          "additional_fields.consignee_info",
+          "additional_fields.customer_token",
+          "additional_fields.vessel",
           "additional_fields.voyage"
         ]
       },
@@ -1219,99 +2298,298 @@
         "additionalProperties": false,
         "description": "Published input rule for a carrier. Absent when a complete rule has not been verified; absence does not promise that no recipient fields are needed. Required fields must be supplied together with at least one any_of field when both lists are present.",
         "properties": {
-          "required": {"type": "array", "items": {"$ref": "#/components/schemas/TrackingInputFieldName"}, "description": "Fields to provide for every lookup."},
-          "any_of": {"type": "array", "items": {"$ref": "#/components/schemas/TrackingInputFieldName"}, "description": "Provide at least one of these fields in addition to required fields."},
-          "conditional": {"type": "array", "items": {"$ref": "#/components/schemas/TrackingInputFieldName"}, "description": "The carrier may require these fields for some shipments. Check the carrier-specific instructions for fields that must be supplied together."}
+          "required": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackingInputFieldName"
+            },
+            "description": "Fields to provide for every lookup."
+          },
+          "any_of": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackingInputFieldName"
+            },
+            "description": "Provide at least one of these fields in addition to required fields."
+          },
+          "conditional": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackingInputFieldName"
+            },
+            "description": "The carrier may require these fields for some shipments. Check the carrier-specific instructions for fields that must be supplied together."
+          }
         }
       },
       "TrackingCarrier": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["slug", "name"],
+        "required": [
+          "slug",
+          "name"
+        ],
         "properties": {
-          "slug": {"type": "string", "description": "Canonical runtime slug accepted by `shipments[].carrier_hint`.", "example": "yinrui"},
-          "name": {"type": "string", "description": "Localized carrier display name.", "example": "Yinrui"},
-          "input_requirements": {"$ref": "#/components/schemas/TrackingInputRequirements"}
+          "slug": {
+            "type": "string",
+            "description": "Canonical runtime slug accepted by `shipments[].carrier_hint`.",
+            "example": "yinrui"
+          },
+          "name": {
+            "type": "string",
+            "description": "Localized carrier display name.",
+            "example": "Yinrui"
+          },
+          "input_requirements": {
+            "$ref": "#/components/schemas/TrackingInputRequirements"
+          }
         }
       },
       "TrackingCarrierCatalogResponse": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["query", "language", "carriers", "total_matches", "next_cursor", "has_more", "catalog_version"],
+        "required": [
+          "query",
+          "language",
+          "carriers",
+          "total_matches",
+          "next_cursor",
+          "has_more",
+          "catalog_version"
+        ],
         "properties": {
-          "query": {"type": "string"},
-          "language": {"type": "string", "enum": ["en", "ru"]},
-          "carriers": {"type": "array", "items": {"$ref": "#/components/schemas/TrackingCarrier"}},
-          "total_matches": {"type": "integer", "minimum": 0},
-          "next_cursor": {"type": "string", "nullable": true, "description": "Opaque cursor for the next page, or null on the final page."},
-          "has_more": {"type": "boolean"},
-          "catalog_version": {"type": "string", "description": "Content-derived version of the complete selectable tracking-carrier catalog."}
+          "query": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ru"
+            ]
+          },
+          "carriers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackingCarrier"
+            }
+          },
+          "total_matches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opaque cursor for the next page, or null on the final page."
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "catalog_version": {
+            "type": "string",
+            "description": "Content-derived version of the complete selectable tracking-carrier catalog."
+          }
         }
       },
       "DeliveryCompletionScope": {
         "type": "string",
         "description": "Defines what event counts as completion, and therefore which historical durations are compared. It is not a transport phase or route precision setting. Most callers should omit it and use the mode default.\n\nIn v1 the start is the earliest confirmed physical carrier event, such as acceptance, pickup, RCS, or origin-terminal gate-in. The `airport_*` and `port_*` names describe the route family and completion boundary; they do not guarantee that the first timestamp is a flight departure or vessel departure.\n\n| Value | Measured journey |\n| --- | --- |\n| `carrier_acceptance_to_delivery` | Physical carrier acceptance or pickup to delivered/POD. Default for `parcel`, `postal`, `express`, and `road_freight`. |\n| `airport_to_airport` | First confirmed physical air-cargo event (often pickup or RCS) to arrival received at the destination airport (usually RCF). Default for `air_cargo`. |\n| `airport_to_availability` | First confirmed physical air-cargo event to ready-for-collection/available at the destination airport. |\n| `port_to_port` | First confirmed physical ocean event, such as origin-terminal gate-in, to arrival/discharge at the destination port. Default for `ocean_container`. |\n| `port_to_availability` | First confirmed physical ocean event to available/released for pickup at the destination port. |\n| `port_to_gate_out` | First confirmed physical ocean event to gate-out or terminal handoff at destination; this is not delivery to a final street address. |\n\nFallback never crosses a completion-scope boundary. If the selected scope lacks enough observations, the API returns `INSUFFICIENT_DATA` rather than using a different endpoint meaning.",
-        "enum": ["carrier_acceptance_to_delivery", "airport_to_airport", "airport_to_availability", "port_to_port", "port_to_availability", "port_to_gate_out"]
+        "enum": [
+          "carrier_acceptance_to_delivery",
+          "airport_to_airport",
+          "airport_to_availability",
+          "port_to_port",
+          "port_to_availability",
+          "port_to_gate_out"
+        ]
       },
       "DeliveryEstimateLocation": {
         "type": "object",
         "description": "A route endpoint. Only country_code is required. Add city/admin1 for parcel or road freight, a real IATA code for air cargo, or UN/LOCODE/port_name for ocean cargo when known.",
         "additionalProperties": false,
-        "required": ["country_code"],
+        "required": [
+          "country_code"
+        ],
         "properties": {
-          "country_code": {"type": "string", "pattern": "^[A-Z]{2}$", "description": "ISO 3166-1 alpha-2.", "example": "US"},
-          "admin1_code": {"type": "string", "pattern": "^[A-Z]{2}-[A-Z0-9]{1,3}$", "description": "ISO 3166-2 state or region code.", "example": "US-MN"},
-          "city": {"type": "string", "maxLength": 100, "example": "Duluth"},
-          "iata": {"type": "string", "pattern": "^[A-Z]{3}$", "description": "Real IATA airport code for air cargo. It must match country_code.", "example": "JED"},
-          "unlocode": {"type": "string", "pattern": "^[A-Z]{2}[A-Z0-9]{3}$", "description": "Official UNECE UN/LOCODE 2025-1 port code. It must match country_code.", "example": "SGSIN"},
-          "port_name": {"type": "string", "maxLength": 100, "description": "Ocean port name when the UN/LOCODE is unavailable. Official unambiguous names are normalized to UN/LOCODE; other names use a country-qualified internal key.", "example": "Singapore"}
+          "country_code": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2.",
+            "example": "US"
+          },
+          "admin1_code": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}-[A-Z0-9]{1,3}$",
+            "description": "ISO 3166-2 state or region code.",
+            "example": "US-MN"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Duluth"
+          },
+          "iata": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "Real IATA airport code for air cargo. It must match country_code.",
+            "example": "JED"
+          },
+          "unlocode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}[A-Z0-9]{3}$",
+            "description": "Official UNECE UN/LOCODE 2025-1 port code. It must match country_code.",
+            "example": "SGSIN"
+          },
+          "port_name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Ocean port name when the UN/LOCODE is unavailable. Official unambiguous names are normalized to UN/LOCODE; other names use a country-qualified internal key.",
+            "example": "Singapore"
+          }
         }
       },
       "DeliveryEstimateInput": {
         "type": "object",
         "description": "One shipment to estimate. The normal request needs only a carrier, transport mode, and origin/destination countries. Matching route precision, progress time, client_reference, and completion_scope are optional.",
         "additionalProperties": false,
-        "required": ["transport_mode", "origin", "destination"],
-        "anyOf": [{"required": ["carrier_slug"]}, {"required": ["carrier_name"]}],
+        "required": [
+          "transport_mode",
+          "origin",
+          "destination"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "carrier_slug"
+            ]
+          },
+          {
+            "required": [
+              "carrier_name"
+            ]
+          }
+        ],
         "properties": {
-          "client_reference": {"type": "string", "maxLength": 100, "description": "Optional caller reference echoed in the result.", "example": "order-123"},
-          "carrier_slug": {"type": "string", "description": "Canonical carrier slug from GET /carriers.", "example": "sutton-transport"},
-          "carrier_name": {"type": "string", "description": "Human carrier name or alias. Prefer carrier_slug; ambiguous names are rejected.", "example": "Sutton Transport"},
-          "transport_mode": {"$ref": "#/components/schemas/TransportMode"},
-          "completion_scope": {"description": "Optional advanced override for what counts as completed. Omit it to use carrier_acceptance_to_delivery for parcel/postal/express/road, airport_to_airport for air, or port_to_port for ocean.", "allOf": [{"$ref": "#/components/schemas/DeliveryCompletionScope"}]},
-          "origin": {"$ref": "#/components/schemas/DeliveryEstimateLocation"},
-          "destination": {"$ref": "#/components/schemas/DeliveryEstimateLocation"},
-          "accepted_at": {"type": "string", "format": "date-time", "description": "Optional progress input: physical carrier acceptance/start time. Use at most one progress input. It must match the selected completion scope's start boundary and cannot be in the future."},
-          "shipped_at": {"type": "string", "format": "date-time", "description": "Optional progress input when accepted_at is unavailable. Use at most one of shipped_at, accepted_at, or elapsed_days; future values are rejected."},
-          "elapsed_days": {"type": "number", "minimum": 0, "maximum": 3650, "description": "Optional progress input when no start timestamp is known. Number of calendar days already elapsed; do not combine it with a timestamp."}
+          "client_reference": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Optional caller reference echoed in the result.",
+            "example": "order-123"
+          },
+          "carrier_slug": {
+            "type": "string",
+            "description": "Canonical carrier slug from GET /carriers.",
+            "example": "sutton-transport"
+          },
+          "carrier_name": {
+            "type": "string",
+            "description": "Human carrier name or alias. Prefer carrier_slug; ambiguous names are rejected.",
+            "example": "Sutton Transport"
+          },
+          "transport_mode": {
+            "$ref": "#/components/schemas/TransportMode"
+          },
+          "completion_scope": {
+            "description": "Optional advanced override for what counts as completed. Omit it to use carrier_acceptance_to_delivery for parcel/postal/express/road, airport_to_airport for air, or port_to_port for ocean.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryCompletionScope"
+              }
+            ]
+          },
+          "origin": {
+            "$ref": "#/components/schemas/DeliveryEstimateLocation"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/DeliveryEstimateLocation"
+          },
+          "accepted_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Optional progress input: physical carrier acceptance/start time. Use at most one progress input. It must match the selected completion scope's start boundary and cannot be in the future."
+          },
+          "shipped_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Optional progress input when accepted_at is unavailable. Use at most one of shipped_at, accepted_at, or elapsed_days; future values are rejected."
+          },
+          "elapsed_days": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "Optional progress input when no start timestamp is known. Number of calendar days already elapsed; do not combine it with a timestamp."
+          }
         }
       },
       "DeliveryEstimateRequest": {
         "type": "object",
         "description": "Batch request containing 1-100 independent shipments. Use a one-item array for a single estimate.",
         "additionalProperties": false,
-        "required": ["shipments"],
+        "required": [
+          "shipments"
+        ],
         "properties": {
-          "shipments": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"$ref": "#/components/schemas/DeliveryEstimateInput"}}
+          "shipments": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/DeliveryEstimateInput"
+            }
+          }
         }
       },
       "DeliveryEstimateRoute": {
         "type": "object",
         "description": "Route-selection diagnostics. Most integrations can ignore this object.",
         "properties": {
-          "origin_dimension": {"type": "string", "nullable": true, "enum": ["city", "admin1", "country", "airport", "port"]},
-          "origin_key": {"type": "string", "nullable": true},
-          "destination_dimension": {"type": "string", "nullable": true, "enum": ["city", "admin1", "country", "airport", "port"]},
-          "destination_key": {"type": "string", "nullable": true},
-          "carrier_specific": {"type": "boolean"}
+          "origin_dimension": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "city",
+              "admin1",
+              "country",
+              "airport",
+              "port"
+            ]
+          },
+          "origin_key": {
+            "type": "string",
+            "nullable": true
+          },
+          "destination_dimension": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "city",
+              "admin1",
+              "country",
+              "airport",
+              "port"
+            ]
+          },
+          "destination_key": {
+            "type": "string",
+            "nullable": true
+          },
+          "carrier_specific": {
+            "type": "boolean"
+          }
         }
       },
       "DeliveryEstimateRange": {
         "type": "object",
         "description": "Typical P10-P90 range in calendar days.",
         "properties": {
-          "min": {"type": "number", "minimum": 0},
-          "max": {"type": "number", "minimum": 0}
+          "min": {
+            "type": "number",
+            "minimum": 0
+          },
+          "max": {
+            "type": "number",
+            "minimum": 0
+          }
         }
       },
       "DeliveryEstimateRemaining": {
@@ -1319,10 +2597,24 @@
         "description": "Estimated days still remaining. The censored model requires at least 100 subjects, 30 completed events, cohort age of 120 days (300 for ocean), at least five journeys and 10% of subjects in the current risk set, and identifiable P10, P50, and P90. Otherwise remaining_status explains why the API withheld it.",
         "nullable": true,
         "properties": {
-          "mean": {"type": "number", "minimum": 0, "nullable": true, "description": "Null for Kaplan-Meier output; use median, min, and max."},
-          "median": {"type": "number", "minimum": 0},
-          "min": {"type": "number", "minimum": 0},
-          "max": {"type": "number", "minimum": 0}
+          "mean": {
+            "type": "number",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Null for Kaplan-Meier output; use median, min, and max."
+          },
+          "median": {
+            "type": "number",
+            "minimum": 0
+          },
+          "min": {
+            "type": "number",
+            "minimum": 0
+          },
+          "max": {
+            "type": "number",
+            "minimum": 0
+          }
         }
       },
       "DeliveryEstimateWindow": {
@@ -1330,112 +2622,353 @@
         "description": "Estimated UTC delivery window. Present only when the request supplied a start timestamp or usable elapsed duration.",
         "nullable": true,
         "properties": {
-          "from": {"type": "string", "format": "date-time"},
-          "to": {"type": "string", "format": "date-time"}
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
       "DeliveryEstimateValues": {
         "type": "object",
-        "required": ["mean_days", "median_days", "typical_days", "remaining_status"],
+        "required": [
+          "mean_days",
+          "median_days",
+          "typical_days",
+          "remaining_status"
+        ],
         "properties": {
-          "mean_days": {"type": "number", "minimum": 0, "description": "Arithmetic mean for analytics. Use median_days as the normal point estimate."},
-          "median_days": {"type": "number", "minimum": 0, "description": "Primary point estimate."},
-          "typical_days": {"description": "Typical P10-P90 duration range.", "allOf": [{"$ref": "#/components/schemas/DeliveryEstimateRange"}]},
-          "remaining_status": {"type": "string", "description": "Whether remaining_days was not requested, safely estimated, or withheld. insufficient_censored_data means the right-censored risk set or identifiable tail is too small; insufficient_tail_data is the fail-closed completed-tail fallback used before a survival generation exists.", "enum": ["not_requested", "estimated", "insufficient_censored_data", "insufficient_tail_data"]},
-          "remaining_days": {"$ref": "#/components/schemas/DeliveryEstimateRemaining"},
-          "estimated_delivery_at": {"$ref": "#/components/schemas/DeliveryEstimateWindow"}
+          "mean_days": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Arithmetic mean for analytics. Use median_days as the normal point estimate."
+          },
+          "median_days": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Primary point estimate."
+          },
+          "typical_days": {
+            "description": "Typical P10-P90 duration range.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryEstimateRange"
+              }
+            ]
+          },
+          "remaining_status": {
+            "type": "string",
+            "description": "Whether remaining_days was not requested, safely estimated, or withheld. insufficient_censored_data means the right-censored risk set or identifiable tail is too small; insufficient_tail_data is the fail-closed completed-tail fallback used before a survival generation exists.",
+            "enum": [
+              "not_requested",
+              "estimated",
+              "insufficient_censored_data",
+              "insufficient_tail_data"
+            ]
+          },
+          "remaining_days": {
+            "$ref": "#/components/schemas/DeliveryEstimateRemaining"
+          },
+          "estimated_delivery_at": {
+            "$ref": "#/components/schemas/DeliveryEstimateWindow"
+          }
         }
       },
       "DeliveryEstimateConfidence": {
         "type": "object",
         "description": "Quality of statistical support, not the probability of delivery on one promised date.",
-        "required": ["level", "score", "sample_count", "effective_sample_count", "lookback_days", "fallback_level"],
+        "required": [
+          "level",
+          "score",
+          "sample_count",
+          "effective_sample_count",
+          "lookback_days",
+          "fallback_level"
+        ],
         "properties": {
-          "level": {"type": "string", "description": "Simple evidence-quality label for normal integrations.", "enum": ["low", "medium", "high"]},
-          "score": {"type": "number", "minimum": 0, "maximum": 1, "description": "Diagnostic evidence-quality score, not an on-time-delivery probability."},
-          "sample_count": {"type": "integer", "minimum": 8},
-          "effective_sample_count": {"type": "number", "minimum": 0},
-          "remaining_effective_sample_count": {"type": "number", "minimum": 0, "description": "For Kaplan-Meier, the right-censored risk-set size at elapsed time; for the completed-tail fallback, time-decayed completed-tail support. Present only for a progress request."},
-          "minimum_remaining_effective_sample_count": {"type": "number", "minimum": 1, "description": "Safety floor applied by the active remaining-time method. Kaplan-Meier requires at least five journeys and 10% of subjects in the risk set, in addition to the per-mode subject floor and identifiable P10-P90 tail."},
-          "survival_subject_count": {"type": "integer", "minimum": 0},
-          "survival_completed_count": {"type": "integer", "minimum": 0},
-          "survival_censored_count": {"type": "integer", "minimum": 0},
-          "survival_risk_set": {"type": "integer", "minimum": 0},
-          "survival_minimum_subject_count": {"type": "integer", "minimum": 1},
-          "survival_minimum_completed_count": {"type": "integer", "minimum": 1},
-          "survival_cohort_age_days": {"type": "number", "minimum": 0},
-          "survival_minimum_maturation_days": {"type": "integer", "minimum": 1},
-          "lookback_days": {"type": "integer", "minimum": 1},
-          "last_observation_at": {"type": "string", "format": "date-time", "nullable": true},
-          "freshness_days": {"type": "number", "minimum": 0},
-          "fallback_level": {"type": "integer", "minimum": 0}
+          "level": {
+            "type": "string",
+            "description": "Simple evidence-quality label for normal integrations.",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Diagnostic evidence-quality score, not an on-time-delivery probability."
+          },
+          "sample_count": {
+            "type": "integer",
+            "minimum": 8
+          },
+          "effective_sample_count": {
+            "type": "number",
+            "minimum": 0
+          },
+          "remaining_effective_sample_count": {
+            "type": "number",
+            "minimum": 0,
+            "description": "For Kaplan-Meier, the right-censored risk-set size at elapsed time; for the completed-tail fallback, time-decayed completed-tail support. Present only for a progress request."
+          },
+          "minimum_remaining_effective_sample_count": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Safety floor applied by the active remaining-time method. Kaplan-Meier requires at least five journeys and 10% of subjects in the risk set, in addition to the per-mode subject floor and identifiable P10-P90 tail."
+          },
+          "survival_subject_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "survival_completed_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "survival_censored_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "survival_risk_set": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "survival_minimum_subject_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "survival_minimum_completed_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "survival_cohort_age_days": {
+            "type": "number",
+            "minimum": 0
+          },
+          "survival_minimum_maturation_days": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lookback_days": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "last_observation_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "freshness_days": {
+            "type": "number",
+            "minimum": 0
+          },
+          "fallback_level": {
+            "type": "integer",
+            "minimum": 0
+          }
         }
       },
       "DeliveryEstimateInsufficientData": {
         "type": "object",
-        "required": ["code", "message", "available_sample_count", "minimum_sample_count"],
+        "required": [
+          "code",
+          "message",
+          "available_sample_count",
+          "minimum_sample_count"
+        ],
         "properties": {
-          "code": {"type": "string", "enum": ["INSUFFICIENT_DATA"]},
-          "message": {"type": "string"},
-          "available_sample_count": {"type": "integer", "minimum": 0},
-          "minimum_sample_count": {"type": "integer", "minimum": 1, "example": 8}
+          "code": {
+            "type": "string",
+            "enum": [
+              "INSUFFICIENT_DATA"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "available_sample_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minimum_sample_count": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 8
+          }
         }
       },
       "DeliveryEstimateResult": {
         "type": "object",
-        "required": ["carrier_slug", "transport_mode", "completion_scope"],
+        "required": [
+          "carrier_slug",
+          "transport_mode",
+          "completion_scope"
+        ],
         "properties": {
-          "client_reference": {"type": "string"},
-          "carrier_slug": {"type": "string"},
-          "transport_mode": {"$ref": "#/components/schemas/TransportMode"},
-          "completion_scope": {"description": "The completion boundary actually used for this estimate. It is always returned, including when the request omitted it.", "allOf": [{"$ref": "#/components/schemas/DeliveryCompletionScope"}]},
-          "route_scope_used": {"type": "string", "description": "Diagnostic name of the selected statistics bucket, including whether it is carrier specific or a mode fallback. Most integrations can ignore it."},
-          "route": {"$ref": "#/components/schemas/DeliveryEstimateRoute"},
-          "estimate": {"$ref": "#/components/schemas/DeliveryEstimateValues"},
-          "confidence": {"$ref": "#/components/schemas/DeliveryEstimateConfidence"},
+          "client_reference": {
+            "type": "string"
+          },
+          "carrier_slug": {
+            "type": "string"
+          },
+          "transport_mode": {
+            "$ref": "#/components/schemas/TransportMode"
+          },
+          "completion_scope": {
+            "description": "The completion boundary actually used for this estimate. It is always returned, including when the request omitted it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryCompletionScope"
+              }
+            ]
+          },
+          "route_scope_used": {
+            "type": "string",
+            "description": "Diagnostic name of the selected statistics bucket, including whether it is carrier specific or a mode fallback. Most integrations can ignore it."
+          },
+          "route": {
+            "$ref": "#/components/schemas/DeliveryEstimateRoute"
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/DeliveryEstimateValues"
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/DeliveryEstimateConfidence"
+          },
           "model": {
             "type": "object",
             "description": "Model diagnostics for reproducibility. Most integrations can ignore this object.",
             "properties": {
-              "version": {"type": "string", "example": "delivery-forecast-v1.2"},
-              "unit": {"type": "string", "enum": ["calendar_days"]},
-              "histogram_bucket_hours": {"type": "integer", "example": 6},
-              "remaining_method": {"type": "string", "enum": ["kaplan_meier_right_censored_v1", "completed_tail_guard_v1"], "description": "Kaplan-Meier uses active right-censored journeys and delayed entry. The completed-tail guard remains a fail-closed fallback when no survival generation is published."}
+              "version": {
+                "type": "string",
+                "example": "delivery-forecast-v1.2"
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "calendar_days"
+                ]
+              },
+              "histogram_bucket_hours": {
+                "type": "integer",
+                "example": 6
+              },
+              "remaining_method": {
+                "type": "string",
+                "enum": [
+                  "kaplan_meier_right_censored_v1",
+                  "completed_tail_guard_v1"
+                ],
+                "description": "Kaplan-Meier uses active right-censored journeys and delayed entry. The completed-tail guard remains a fail-closed fallback when no survival generation is published."
+              }
             }
           },
-          "error": {"$ref": "#/components/schemas/DeliveryEstimateInsufficientData"}
+          "error": {
+            "$ref": "#/components/schemas/DeliveryEstimateInsufficientData"
+          }
         }
       },
       "DeliveryEstimateResponse": {
         "type": "object",
-        "required": ["results", "generated_at", "model_version"],
+        "required": [
+          "results",
+          "generated_at",
+          "model_version"
+        ],
         "properties": {
-          "results": {"type": "array", "items": {"$ref": "#/components/schemas/DeliveryEstimateResult"}},
-          "generated_at": {"type": "string", "format": "date-time"},
-          "model_version": {"type": "string", "example": "delivery-forecast-v1.2"}
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryEstimateResult"
+            }
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "model_version": {
+            "type": "string",
+            "example": "delivery-forecast-v1.2"
+          }
         }
       },
       "DeliveryEstimateCarrierSearchResponse": {
         "type": "object",
-        "required": ["query", "carriers", "total_matches", "has_more"],
+        "required": [
+          "query",
+          "carriers",
+          "total_matches",
+          "has_more"
+        ],
         "properties": {
-          "query": {"type": "string", "example": "Sutton Transport"},
-          "transport_mode": {"allOf": [{"$ref": "#/components/schemas/TransportMode"}], "nullable": true, "example": "road_freight"},
+          "query": {
+            "type": "string",
+            "example": "Sutton Transport"
+          },
+          "transport_mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransportMode"
+              }
+            ],
+            "nullable": true,
+            "example": "road_freight"
+          },
           "carriers": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["slug", "name", "aliases", "transport_modes"],
+              "required": [
+                "slug",
+                "name",
+                "aliases",
+                "transport_modes"
+              ],
               "properties": {
-                "slug": {"type": "string", "example": "sutton-transport"},
-                "name": {"type": "string", "example": "Sutton Transport"},
-                "aliases": {"type": "array", "items": {"type": "string", "example": "Sutton Transport"}, "example": ["Sutton Transport"]},
-                "transport_modes": {"type": "array", "items": {"$ref": "#/components/schemas/TransportMode"}, "example": ["road_freight"]}
+                "slug": {
+                  "type": "string",
+                  "example": "sutton-transport"
+                },
+                "name": {
+                  "type": "string",
+                  "example": "Sutton Transport"
+                },
+                "aliases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "example": "Sutton Transport"
+                  },
+                  "example": [
+                    "Sutton Transport"
+                  ]
+                },
+                "transport_modes": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TransportMode"
+                  },
+                  "example": [
+                    "road_freight"
+                  ]
+                }
               }
             }
           },
-          "total_matches": {"type": "integer", "minimum": 0, "example": 1},
-          "has_more": {"type": "boolean", "example": false}
+          "total_matches": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "has_more": {
+            "type": "boolean",
+            "example": false
+          }
         }
       },
       "CreateTrackingRequest": {
@@ -1512,13 +3045,52 @@
         "additionalProperties": false,
         "description": "Carrier-specific lookup input. Supply carrier_hint with the matching slug and only its fields published in GET /tracking-carriers. Values are non-empty strings of at most 256 characters; unsupported keys, mismatched carriers, or invalid values reject that shipment with INVALID_ADDITIONAL_FIELDS. Dole vessel and voyage must be supplied together. These values are used for the carrier lookup; interactive input prompts are omitted from API tracking events.",
         "properties": {
-          "house_number": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Recipient house or street number for trans-o-flex, together with postal_code.", "example": "12A"},
-          "bc_code": {"type": "string", "minLength": 3, "maxLength": 4, "pattern": "^\\d{3,4}$", "description": "JRS Express 3 or 4 digit BC verification code for a separate airbill number.", "example": "5593"},
-          "address_key": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Gebrüder Weiss shipper or consignee address key. postal_code can be used instead when it is the carrier's address key.", "example": "55-080"},
-          "consignee_info": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Additional consignee input requested by Gebrüder Weiss when the address key alone does not resolve the order."},
-          "customer_token": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Noerpel customer login token, supplied with postal_code."},
-          "vessel": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Dole Ocean Cargo vessel name for container lookups; send together with voyage."},
-          "voyage": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Dole Ocean Cargo voyage number for container lookups; send together with vessel."}
+          "house_number": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Recipient house or street number for trans-o-flex, together with postal_code.",
+            "example": "12A"
+          },
+          "bc_code": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 4,
+            "pattern": "^\\d{3,4}$",
+            "description": "JRS Express 3 or 4 digit BC verification code for a separate airbill number.",
+            "example": "5593"
+          },
+          "address_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Gebrüder Weiss shipper or consignee address key. postal_code can be used instead when it is the carrier's address key.",
+            "example": "55-080"
+          },
+          "consignee_info": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Additional consignee input requested by Gebrüder Weiss when the address key alone does not resolve the order."
+          },
+          "customer_token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Noerpel customer login token, supplied with postal_code."
+          },
+          "vessel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Dole Ocean Cargo vessel name for container lookups; send together with voyage."
+          },
+          "voyage": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Dole Ocean Cargo voyage number for container lookups; send together with vessel."
+          }
         }
       },
       "TrackingResponse": {
@@ -1636,7 +3208,11 @@
           },
           "delivery_estimate": {
             "description": "Beta additive forecast enrichment. Present only when the production tracking-integration flag is enabled and the completed tracking result has a reliable carrier, transport mode, and route. Tracking still succeeds if forecasting is unavailable.",
-            "allOf": [{"$ref": "#/components/schemas/DeliveryEstimateResult"}]
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryEstimateResult"
+              }
+            ]
           }
         }
       },
@@ -1674,10 +3250,23 @@
           "accepted_fields": {
             "type": "array",
             "description": "For `ADDITIONAL_FIELDS_REQUIRED`, API v4 shipment item fields accepted for a retry. Consult `input_requirements` for which fields are required and which are alternatives.",
-            "items": {"type": "string", "enum": ["postal_code", "email", "phone"]},
-            "example": ["postal_code", "email", "phone"]
+            "items": {
+              "type": "string",
+              "enum": [
+                "postal_code",
+                "email",
+                "phone"
+              ]
+            },
+            "example": [
+              "postal_code",
+              "email",
+              "phone"
+            ]
           },
-          "input_requirements": {"$ref": "#/components/schemas/TrackingInputRequirements"},
+          "input_requirements": {
+            "$ref": "#/components/schemas/TrackingInputRequirements"
+          },
           "status": {
             "type": "string",
             "example": "delivered"
@@ -2129,7 +3718,22 @@
               "INVALID_TRANSPORT_MODE",
               "RATE_LIMITED",
               "BUSY",
-              "SERVER_ERROR"
+              "SERVER_ERROR",
+              "MISSING_NUMBER",
+              "INVALID_JSON",
+              "INVALID_REQUEST",
+              "SHIPMENT_NOT_FOUND",
+              "POSTAL_CODE_REQUIRED",
+              "CARRIER_NOT_IMPLEMENTED",
+              "CARRIER_RATE_LIMITED",
+              "CARRIER_BLOCKED",
+              "SCRAPER_ERROR",
+              "SCRAPER_SCHEMA_CHANGED",
+              "CARRIER_UNAVAILABLE",
+              "TRACKING_FAILED",
+              "REQUEST_NOT_FOUND",
+              "UNAUTHORIZED",
+              "TOO_MANY_REQUESTS"
             ],
             "example": "DESTINATION_COUNTRY_REQUIRED"
           },
@@ -2171,6 +3775,306 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RejectedShipment"
+            }
+          }
+        }
+      },
+      "CarrierCapabilityItem": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "mode",
+          "status",
+          "is_live_adapter",
+          "requires_postal_code",
+          "requires_auth",
+          "supports_proof_of_delivery",
+          "supports_live_api",
+          "supports_web_scraping"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "inpost-it"
+          },
+          "name": {
+            "type": "string",
+            "example": "InPost.it"
+          },
+          "country": {
+            "type": "string",
+            "example": "IT"
+          },
+          "country_name": {
+            "type": "string",
+            "example": "Italy"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "postal",
+              "express",
+              "logistics",
+              "freight",
+              "cross_border"
+            ]
+          },
+          "website": {
+            "type": "string"
+          },
+          "tracking_url": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "live_api",
+              "public_scraper",
+              "catalog"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "live_api",
+              "public_scraper",
+              "catalog"
+            ]
+          },
+          "is_live_adapter": {
+            "type": "boolean"
+          },
+          "requires_postal_code": {
+            "type": "boolean"
+          },
+          "requires_auth": {
+            "type": "boolean"
+          },
+          "supports_proof_of_delivery": {
+            "type": "boolean"
+          },
+          "supports_live_api": {
+            "type": "boolean"
+          },
+          "supports_web_scraping": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CapabilitiesResponse": {
+        "type": "object",
+        "required": [
+          "total",
+          "carriers"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "example": 1564
+          },
+          "carriers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CarrierCapabilityItem"
+            }
+          }
+        }
+      },
+      "V1TrackRequest": {
+        "type": "object",
+        "required": [
+          "tracking_number"
+        ],
+        "properties": {
+          "tracking_number": {
+            "type": "string"
+          },
+          "carrier_hint": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "default": "en"
+          },
+          "destination_country": {
+            "type": "string"
+          },
+          "postal_code": {
+            "type": "string"
+          },
+          "allow_simulated": {
+            "type": "boolean"
+          },
+          "mock": {
+            "type": "boolean"
+          },
+          "force_refresh": {
+            "type": "boolean"
+          }
+        }
+      },
+      "V1TrackingEvent": {
+        "type": "object",
+        "required": [
+          "date",
+          "status",
+          "description",
+          "carrier_slug",
+          "carrier_name"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "raw_date": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "info_received",
+              "in_transit",
+              "out_for_delivery",
+              "delivered",
+              "failed_attempt",
+              "exception",
+              "expired"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "created",
+              "picked_up",
+              "transit",
+              "customs",
+              "handover",
+              "last_mile",
+              "delivery",
+              "exception"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "carrier_slug": {
+            "type": "string"
+          },
+          "carrier_name": {
+            "type": "string"
+          },
+          "event_code": {
+            "type": "string"
+          },
+          "carrier_index": {
+            "type": "integer"
+          }
+        }
+      },
+      "V1Shipment": {
+        "type": "object",
+        "required": [
+          "tracking_number",
+          "carrier",
+          "status",
+          "status_text",
+          "progress",
+          "events",
+          "days_in_transit",
+          "from_cache",
+          "updated_at"
+        ],
+        "properties": {
+          "tracking_number": {
+            "type": "string"
+          },
+          "carrier": {
+            "type": "object"
+          },
+          "additional_carriers": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "last_mile_tracking_number": {
+            "type": "string"
+          },
+          "last_mile_carrier": {
+            "type": "object"
+          },
+          "status": {
+            "type": "string"
+          },
+          "status_text": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "origin": {
+            "type": "object"
+          },
+          "destination": {
+            "type": "object"
+          },
+          "estimated_delivery": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "delivered_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/V1TrackingEvent"
+            }
+          },
+          "days_in_transit": {
+            "type": "integer"
+          },
+          "weight": {
+            "type": "string"
+          },
+          "service_type": {
+            "type": "string"
+          },
+          "from_cache": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "V1DetectResponse": {
+        "type": "object",
+        "required": [
+          "tracking_number",
+          "candidates"
+        ],
+        "properties": {
+          "tracking_number": {
+            "type": "string"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "object"
             }
           }
         }

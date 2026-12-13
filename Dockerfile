@@ -20,7 +20,7 @@ COPY cmd/ ./cmd/
 COPY pkg/ ./pkg/
 
 # Compile statically linked binary with stripped debug symbols
-ARG VERSION=v1.1.0
+ARG VERSION=v1.2.0
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
     -ldflags="-s -w -X open-parcels/cmd.Version=${VERSION}" \
     -o /bin/open-parcels .

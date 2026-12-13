@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-13
+
+### Added
+- **Colissimo / La Poste Official Suivi v2 Adapter (`colissimo`, `la-poste`, `laposte`)**: Replaced legacy stub with a real REST API integration (`api.laposte.fr/suivi/v2/idships/{code}`, `X-Okapi-Key` via `LAPOSTE_API_KEY` / `COLISSIMO_API_KEY`), full French/Spanish/English event & status normalization, `ErrCarrierNotImplemented` / `ErrCarrierBlocked` / `ErrShipmentNotFound` error handling, recorded golden fixtures in `testdata/fixtures/`, and unit tests (`pkg/carriers/colissimo_test.go`).
+- **Multi-Arch GHCR Container Publishing (`release.yml`)**: Automated `linux/amd64` + `linux/arm64` Docker build & push to `ghcr.io/gek0v/open-parcels` using `GITHUB_TOKEN` (`packages: write`) alongside multi-platform release binaries and SHA256 checksums.
+- **OpenAPI v3 & API Contract Formalization (`docs/openapi.json`, `docs/API.md`)**: Documented native Open Parcels v1 paths (`/health`, `/api/v1/capabilities`, `/api/v1/carriers`, `/api/v1/detect`, `/api/v1/track`) with canonical error codes (`POSTAL_CODE_REQUIRED`, `SHIPMENT_NOT_FOUND`, `CARRIER_NOT_IMPLEMENTED`, `CARRIER_RATE_LIMITED`, `CARRIER_BLOCKED`, `SCRAPER_ERROR` / `SCRAPER_SCHEMA_CHANGED`, `CARRIER_UNAVAILABLE`) for `open-parcels-app v1.6.0+` parity.
+- **Mobile Parity & Regression Test Suite**: Added HTTP contract tests (`TestCapabilitiesContractStability`, `TestTrackV1CanonicalErrorContract`), adapter parity checks (`TestMobileParity_*` covering InPost.it hub locations, SEUR/GLS postal-code enforcement, and MRW/Nacex/CTT/YunExpress fixtures), and DST-boundary timezone merge tests (`TestMergeShipmentsYunExpressColissimoSummerDST`).
+
+### Changed
+- Bumped default runtime version across `pkg/models/version.go`, `cmd/commands.go`, `Dockerfile`, and `release.yml` fallback to `v1.2.0`.
+- Registered `colissimo` / `la-poste` live adapter precedence before regional catalog registration in `pkg/carriers/carrier.go`.
+- Updated `README.md`, `README.es.md`, `docs/CARRIERS.md`, and `ROADMAP.md` (marking Milestone 1 and Milestone 2 completed).
+
 ## [1.1.0] - 2026-12-12
 
 ### Added

@@ -336,3 +336,62 @@ func TestMergeShipmentsNoDoubleShift(t *testing.T) {
 		t.Errorf("expected Shanghai event unchanged at %v, got %v", cnTime, merged.Events[1].Date)
 	}
 }
+
+func TestMergeShipmentsYunExpressColissimoSummerDST(t *testing.T) {
+	// July (CEST UTC+2 in Paris, CST UTC+8 in Shenzhen/Shanghai):
+	// Origin scan: 2026-07-10 14:00:00 CST (+08:00) -> 06:00:00 UTC
+	// Last-mile scan (Paris): 2026-07-10 10:30:00 CEST (+02:00) -> 08:30:00 UTC
+	// Numerically 14:00 > 10:30, so only DST-aware normalization puts Paris AFTER China!
+	primary := &models.Shipment{
+		TrackingNumber: "YT26190012345678",
+		Carrier:        models.CarrierInfo{Slug: "yunexpress", Name: "YunExpress", Country: "CN"},
+		Origin:         models.CountryInfo{Name: "China", Code: "CN"},
+		Events: []models.TrackingEvent{
+			{
+				RawDate:     "2026-07-10 14:00:00",
+				Date:        time.Date(2026, 7, 10, 14, 0, 0, 0, time.UTC),
+				Description: "Departed airport facility",
+				Location:    "Shenzhen, China",
+				CarrierSlug: "yunexpress",
+				CarrierName: "YunExpress",
+				Status:      models.StatusInTransit,
+				Stage:       models.StageTransit,
+			},
+		},
+	}
+	secondary := &models.Shipment{
+		TrackingNumber: "6A12345678901",
+		Carrier:        models.CarrierInfo{Slug: "colissimo", Name: "Colissimo / La Poste", Country: "FR"},
+		Destination:    models.CountryInfo{Name: "France", Code: "FR"},
+		Events: []models.TrackingEvent{
+			{
+				RawDate:     "2026-07-10 10:30:00",
+				Date:        time.Date(2026, 7, 10, 10, 30, 0, 0, time.UTC),
+				Description: "Votre colis est arrivé sur le site de distribution",
+				Location:    "Paris, France",
+				CarrierSlug: "colissimo",
+				CarrierName: "Colissimo / La Poste",
+				Status:      models.StatusOutForDelivery,
+				Stage:       models.StageLastMile,
+			},
+		},
+	}
+
+	merged := MergeShipments(primary, secondary)
+	if len(merged.Events) != 2 {
+		t.Fatalf("expected 2 merged events, got %d", len(merged.Events))
+	}
+
+	parisUTC := time.Date(2026, 7, 10, 8, 30, 0, 0, time.UTC)
+	chinaUTC := time.Date(2026, 7, 10, 6, 0, 0, 0, time.UTC)
+
+	if !merged.Events[0].Date.Equal(parisUTC) {
+		t.Errorf("expected Paris CEST 10:30 -> %v first, got %v", parisUTC, merged.Events[0].Date)
+	}
+	if !merged.Events[1].Date.Equal(chinaUTC) {
+		t.Errorf("expected Shenzhen CST 14:00 -> %v second, got %v", chinaUTC, merged.Events[1].Date)
+	}
+	if merged.Status != models.StatusOutForDelivery {
+		t.Errorf("expected merged status out_for_delivery, got %s", merged.Status)
+	}
+}
