@@ -144,13 +144,12 @@ jobs:
           prerelease: false
           files: |
             release_artifacts/*
-            release_artifacts/checksums.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   docker:
     name: Publish Multi-Arch Container (GHCR)
-    needs: publish
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
