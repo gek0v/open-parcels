@@ -1042,3 +1042,163 @@ func TestCapabilitiesEndpoint(t *testing.T) {
 	}
 }
 
+func TestCapabilitiesContractStability(t *testing.T) {
+	srv := setupTestServer()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/capabilities", nil)
+	rec := httptest.NewRecorder()
+
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for /api/v1/capabilities, got %d", rec.Code)
+	}
+
+	var payload map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("invalid JSON from /api/v1/capabilities: %v", err)
+	}
+
+	rawCarriers, ok := payload["carriers"].([]any)
+	if !ok || len(rawCarriers) == 0 {
+		t.Fatalf("expected non-empty carriers array in capabilities payload")
+	}
+
+	requiredKeys := []string{
+		"slug",
+		"name",
+		"mode",
+		"status",
+		"is_live_adapter",
+		"requires_postal_code",
+		"requires_auth",
+		"supports_proof_of_delivery",
+		"supports_live_api",
+		"supports_web_scraping",
+	}
+
+	bySlug := make(map[string]map[string]any, len(rawCarriers))
+	for _, item := range rawCarriers {
+		obj, ok := item.(map[string]any)
+		if !ok {
+			t.Fatalf("carrier entry is not JSON object: %T", item)
+		}
+		for _, k := range requiredKeys {
+			if _, exists := obj[k]; !exists {
+				t.Errorf("carrier %v missing required contract key %q", obj["slug"], k)
+			}
+		}
+		mode, _ := obj["mode"].(string)
+		if mode != "live_api" && mode != "public_scraper" && mode != "catalog" {
+			t.Errorf("carrier %v has invalid mode %q", obj["slug"], mode)
+		}
+		if slug, ok := obj["slug"].(string); ok {
+			bySlug[slug] = obj
+		}
+	}
+
+	// Verify mobile parity expectations across key live/B2B adapters
+	expectations := map[string]struct {
+		mode               string
+		isLive             bool
+		requiresPostalCode bool
+		requiresAuth       bool
+	}{
+		"inpost":        {mode: "public_scraper", isLive: true, requiresPostalCode: true, requiresAuth: false},
+		"inpost-it":     {mode: "live_api", isLive: true, requiresPostalCode: false, requiresAuth: false},
+		"seur":          {mode: "live_api", isLive: true, requiresPostalCode: true, requiresAuth: false},
+		"asm-gls-spain": {mode: "live_api", isLive: true, requiresPostalCode: true, requiresAuth: false},
+		"mrw-spain":     {mode: "live_api", isLive: true, requiresPostalCode: false, requiresAuth: false},
+		"nacex-spain":   {mode: "live_api", isLive: true, requiresPostalCode: false, requiresAuth: false},
+		"ctt-express":   {mode: "live_api", isLive: true, requiresPostalCode: false, requiresAuth: false},
+		"yunexpress":    {mode: "live_api", isLive: true, requiresPostalCode: false, requiresAuth: false},
+		"colissimo":     {mode: "live_api", isLive: true, requiresPostalCode: false, requiresAuth: true},
+		"dhl-express":   {mode: "live_api", isLive: true, requiresPostalCode: false, requiresAuth: true},
+		"ups":           {mode: "live_api", isLive: true, requiresPostalCode: false, requiresAuth: true},
+		"fedex":         {mode: "live_api", isLive: true, requiresPostalCode: false, requiresAuth: true},
+	}
+
+	for slug, want := range expectations {
+		got, exists := bySlug[slug]
+		if !exists {
+			t.Errorf("expected carrier %q in /api/v1/capabilities", slug)
+			continue
+		}
+		if got["mode"] != want.mode {
+			t.Errorf("%s: expected mode %q, got %v", slug, want.mode, got["mode"])
+		}
+		if got["is_live_adapter"] != want.isLive {
+			t.Errorf("%s: expected is_live_adapter=%v, got %v", slug, want.isLive, got["is_live_adapter"])
+		}
+		if got["requires_postal_code"] != want.requiresPostalCode {
+			t.Errorf("%s: expected requires_postal_code=%v, got %v", slug, want.requiresPostalCode, got["requires_postal_code"])
+		}
+		if got["requires_auth"] != want.requiresAuth {
+			t.Errorf("%s: expected requires_auth=%v, got %v", slug, want.requiresAuth, got["requires_auth"])
+		}
+	}
+}
+
+func TestTrackV1CanonicalErrorContract(t *testing.T) {
+	srv := setupTestServer()
+	handler := srv.Handler()
+
+	// 1. Missing postal code -> 422 POSTAL_CODE_REQUIRED (SEUR & GLS Spain)
+	for _, tc := range []struct {
+		carrier string
+		number  string
+	}{
+		{"seur", "12345678901234"},
+		{"asm-gls-spain", "000012345678"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/track?number="+tc.number+"&carrier="+tc.carrier, nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s without postal_code: expected 422, got %d (%s)", tc.carrier, rec.Code, rec.Body.String())
+			continue
+		}
+		var errResp map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &errResp)
+		if errObj, ok := errResp["error"].(map[string]any); !ok || errObj["code"] != "POSTAL_CODE_REQUIRED" {
+			t.Errorf("%s without postal_code: expected POSTAL_CODE_REQUIRED, got %v", tc.carrier, errResp)
+		}
+	}
+
+	// 2. Unconfigured auth carrier (colissimo without LAPOSTE_API_KEY) -> 501 CARRIER_NOT_IMPLEMENTED
+	t.Setenv("LAPOSTE_API_KEY", "")
+	t.Setenv("OPEN_PARCELS_LAPOSTE_KEY", "")
+	t.Setenv("COLISSIMO_API_KEY", "")
+	t.Setenv("OPEN_PARCELS_COLISSIMO_KEY", "")
+
+	reqAuth := httptest.NewRequest(http.MethodGet, "/api/v1/track?number=6A12345678901&carrier=colissimo", nil)
+	recAuth := httptest.NewRecorder()
+	handler.ServeHTTP(recAuth, reqAuth)
+	if recAuth.Code != http.StatusNotImplemented {
+		t.Errorf("colissimo missing auth: expected 501, got %d (%s)", recAuth.Code, recAuth.Body.String())
+	}
+	var errRespAuth map[string]any
+	_ = json.Unmarshal(recAuth.Body.Bytes(), &errRespAuth)
+	if errObj, ok := errRespAuth["error"].(map[string]any); !ok || errObj["code"] != "CARRIER_NOT_IMPLEMENTED" {
+		t.Errorf("expected CARRIER_NOT_IMPLEMENTED, got %v", errRespAuth)
+	}
+
+	// 3. Shipment not found -> 404 SHIPMENT_NOT_FOUND
+	nfFixture, err := carriers.LoadFixture("mrw_not_found.html")
+	if err != nil {
+		t.Fatalf("failed to load mrw_not_found fixture: %v", err)
+	}
+	teardownMRW := carriers.SetMRWHTTPClientForTest(carriers.NewFixtureClient(http.StatusOK, nfFixture, "text/html"))
+	reqNF := httptest.NewRequest(http.MethodGet, "/api/v1/track?number=000000000000&carrier=mrw-spain", nil)
+	recNF := httptest.NewRecorder()
+	handler.ServeHTTP(recNF, reqNF)
+	teardownMRW()
+	if recNF.Code != http.StatusNotFound {
+		t.Errorf("mrw not found: expected 404, got %d (%s)", recNF.Code, recNF.Body.String())
+	}
+	var errRespNF map[string]any
+	_ = json.Unmarshal(recNF.Body.Bytes(), &errRespNF)
+	if errObj, ok := errRespNF["error"].(map[string]any); !ok || errObj["code"] != "SHIPMENT_NOT_FOUND" {
+		t.Errorf("expected SHIPMENT_NOT_FOUND, got %v", errRespNF)
+	}
+}
+

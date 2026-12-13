@@ -1,0 +1,7 @@
+{
+  "lang": "en_GB",
+  "scope": "open",
+  "returnCode": 404,
+  "returnMessage": "No parcel corresponds to this tracking number.",
+  "code": "RESOURCE_NOT_FOUND"
+}

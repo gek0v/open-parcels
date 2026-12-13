@@ -73,10 +73,29 @@ curl http://localhost:8080/api/v1/carriers?query=cainiao
 
 ### 2.2b Carrier Capabilities Matrix (`GET /api/v1/capabilities`)
 
-Inspects all registered carrier adapters and returns their operational mode (`live_api`, `public_scraper`, or `catalog`) along with integration requirements. Consumed by the embedded web dashboard and mobile/API clients.
+Inspects all registered carrier adapters and returns their operational mode (`live_api`, `public_scraper`, or `catalog`) along with integration requirements. **Stable contract** consumed by the embedded web dashboard and mobile clients (`open-parcels-app v1.6.0+`).
 
 **Query Parameters:**
 - `query` (optional): Filter carriers by name, slug, or country code.
+
+**Response Schema (`200 OK`):**
+- `total` (`integer`): Total number of matching carriers.
+- `carriers` (`array<CarrierCapabilityItem>`):
+  - `slug` (`string`, required): Canonical carrier identifier (e.g. `inpost-it`, `seur`, `colissimo`).
+  - `name` (`string`, required): Display name.
+  - `country` (`string`): ISO-2 country code or `GLOBAL`.
+  - `country_name` (`string`): Human-readable country name.
+  - `type` (`string`): `postal` | `express` | `logistics` | `freight` | `cross_border`.
+  - `website` (`string`): Official carrier URL.
+  - `tracking_url` (`string`): URL template (`{number}` placeholder).
+  - `mode` (`string`, required): `live_api` | `public_scraper` | `catalog`.
+  - `status` (`string`, required): Mirrors `mode` (`live_api` | `public_scraper` | `catalog`).
+  - `is_live_adapter` (`boolean`, required): `true` if connected to a live REST/scraper driver.
+  - `requires_postal_code` (`boolean`, required): `true` if `postal_code` is mandatory (e.g. `seur`, `asm-gls-spain`, `inpost`, `inpost-es`).
+  - `requires_auth` (`boolean`, required): `true` if server-side API credentials are required (e.g. `dhl-express`, `ups`, `fedex`, `colissimo`).
+  - `supports_proof_of_delivery` (`boolean`, required): `true` if POD metadata may be returned.
+  - `supports_live_api` (`boolean`, required): `true` if backed by an official or JSON REST API.
+  - `supports_web_scraping` (`boolean`, required): `true` if backed by HTML/SSR extraction.
 
 **Example Request:**
 ```bash
@@ -145,18 +164,30 @@ curl "http://localhost:8080/api/v1/detect?number=LP00561234567890&country=ES"
 
 ---
 
-### 2.4 Track Shipment (`POST /api/v1/track`)
+### 2.4 Track Shipment (`GET /api/v1/track` & `POST /api/v1/track`)
 
-**Request Headers:**
+**GET Query Parameters:**
+- `number` (required): Tracking barcode.
+- `carrier` (optional): Carrier slug hint (`inpost-it`, `seur`, `cainiao`, etc.).
+- `postal_code` / `postalCode` (optional): Destination postal code (required by `seur`, `asm-gls-spain`, `inpost`, `inpost-es`).
+- `country` (optional): Destination ISO-2 country code.
+- `lang` (optional): `en` | `es` (default `en`).
+- `mock` / `allow_simulated` (optional): `true` | `1` to permit simulated dev fallback.
+- `force_refresh` / `refresh` (optional): `true` | `1` to bypass cache.
+
+**Request Headers (`POST`):**
 `Content-Type: application/json`
 
-**Request Body:**
+**Request Body (`POST`):**
 ```json
 {
   "tracking_number": "LP00561234567890",
   "carrier_hint": "cainiao",
+  "postal_code": "28001",
   "destination_country": "ES",
-  "language": "es"
+  "language": "es",
+  "allow_simulated": false,
+  "force_refresh": false
 }
 ```
 
@@ -302,27 +333,39 @@ curl http://localhost:8080/trackings/req_1793822684451000
 
 ---
 
-## 4. Error Responses
+## 4. Canonical Errors & HTTP Status Mapping
 
 Errors conform to standardized JSON envelopes:
 
 ```json
 {
   "error": {
-    "code": "TRACKING_FAILED",
-    "message": "could not automatically detect carrier for tracking number: INVALID999"
+    "code": "POSTAL_CODE_REQUIRED",
+    "message": "postal code is required for this carrier"
   }
 }
 ```
 
-Common error codes:
+### Canonical Domain Error Mapping (`/api/v1/track`, `/trackings`, CLI & MCP)
+
+| Domain Error (`pkg/models`) | HTTP Code | API Error `code` | Meaning & Client Action |
+| :--- | :---: | :--- | :--- |
+| `ErrPostalCodeRequired` | `422` | `POSTAL_CODE_REQUIRED` | Carrier requires destination `postal_code` (e.g. `seur`, `asm-gls-spain`, `inpost`, `inpost-es`). Prompt user for CP and retry. |
+| `ErrShipmentNotFound` | `404` | `SHIPMENT_NOT_FOUND` | Tracking number does not exist upstream or has no events yet. |
+| `ErrCarrierNotImplemented` | `501` | `CARRIER_NOT_IMPLEMENTED` | Catalog-only carrier or missing server-side enterprise API credentials (`RequiresAuth`). |
+| `ErrCarrierRateLimited` | `429` | `CARRIER_RATE_LIMITED` | Upstream carrier portal throttled the request. Back off and retry. |
+| `ErrCarrierBlocked` | `503` | `CARRIER_BLOCKED` | Upstream WAF / CAPTCHA / HTTP 403/429 blocked scraping or rejected auth credentials. |
+| `ErrScraperSchemaChanged` | `502` | `SCRAPER_ERROR` *(aka `SCRAPER_SCHEMA_CHANGED`)* | Upstream HTML/JSON structure changed unexpectedly (`SCRAPER_ERROR` in HTTP & MCP responses). |
+| `ErrCarrierTemporarilyUnavailable` | `502` | `CARRIER_UNAVAILABLE` | Upstream carrier timeout, 5xx, or transient network error. |
+
+Other request/auth error codes:
 - `MISSING_NUMBER` (400): Tracking number parameter was omitted.
-- `INVALID_REQUEST` (400): JSON payload was malformed.
+- `INVALID_JSON` / `INVALID_REQUEST` (400): JSON payload was malformed.
 - `NO_SHIPMENTS` (400): All submitted shipment items were invalid.
-- `TRACKING_FAILED` (404): Carrier could not be detected or lookup failed.
-- `REQUEST_NOT_FOUND` (404): Tracking request record expired or does not exist.
+- `TRACKING_FAILED` (404): Auto-detection failed or generic tracking error.
+- `REQUEST_NOT_FOUND` (404): Async tracking request expired or does not exist.
 - `UNAUTHORIZED` (401): Missing or invalid Bearer/API key credential.
-- `TOO_MANY_REQUESTS` (429): Client exceeded configured rate limit.
+- `TOO_MANY_REQUESTS` (429): Client exceeded configured server rate limit (`Retry-After` header included).
 
 ---
 

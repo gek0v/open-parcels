@@ -1,0 +1,37 @@
+{
+  "lang": "fr_FR",
+  "scope": "open",
+  "returnCode": 200,
+  "shipment": {
+    "idShip": "CB123456789FR",
+    "urlDetail": "https://www.laposte.fr/outils/suivre-vos-envois?code=CB123456789FR",
+    "holder": 4,
+    "product": "Colissimo International",
+    "isFinal": false,
+    "entryDate": "2026-12-12T09:00:00+01:00",
+    "event": [
+      {
+        "code": "MD2",
+        "label": "Votre colis est en cours de livraison.",
+        "date": "2026-12-13T07:50:00+01:00",
+        "site": "Lyon Distribution, FR"
+      },
+      {
+        "code": "ET1",
+        "label": "Votre colis est en transit sur nos plateformes logistiques.",
+        "date": "2026-12-12T21:15:00+01:00",
+        "site": "Plateforme Rhône-Alpes, FR"
+      },
+      {
+        "code": "PR1",
+        "label": "Votre colis est prêt à être expédié, il n'est pas encore pris en charge par La Poste.",
+        "date": "2026-12-12T09:00:00+01:00",
+        "site": "Paris, FR"
+      }
+    ],
+    "contextData": {
+      "originCountry": "FR",
+      "arrivalCountry": "FR"
+    }
+  }
+}

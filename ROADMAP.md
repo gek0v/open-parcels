@@ -20,50 +20,40 @@
 
 ---
 
-## Milestone 1 — Release `v1.1.0` & English-First Showcase
+## Milestone 1 — Release `v1.1.0` & English-First Showcase ✅ COMPLETED
 
 **Goal:** Ship a polished, verified `v1.1.0` release of `open-parcels` with multi-platform binaries and an English-first GitHub storefront with visual demos.
 
 ### Scope & Tasks
-1. **Pre-Release Hygiene & Version Alignment**
-   - Unify runtime version reporting (currently hardcoded as `v1.0.2` in `cmd/commands.go` and `1.0.0` in `pkg/server/handlers.go`, `pkg/mcp/server.go`, `pkg/ui/web/index.html`, and `Dockerfile`).
-   - Fix minor dashboard quick-chip slug mismatch in `pkg/ui/web/index.html` (`inpost-italy` ➔ `inpost-it`).
-   - Update `Dockerfile` to copy `go.sum` alongside `go.mod` and align default build `VERSION`.
-   - Verify full test suite (`go test -count=1 ./...`) and cross-platform `CGO_ENABLED=0` build compatibility.
-2. **Release Notes & `v1.1.0` Preparation**
-   - Update `CHANGELOG.md` with a comprehensive `## [1.1.0]` Keep-a-Changelog section (matching `.github/workflows/release.yml` extraction rules).
-   - Prepare tag `v1.1.0` and verify `.github/workflows/release.yml` multi-platform artifact builds (`linux`, `darwin`, `windows` for `amd64`/`arm64` + `checksums.txt`). *(Publish only after explicit user confirmation.)*
-3. **English-First `README.md` & Visual Showcase**
-   - Migrate `README.md` to clean, scannable English (optionally preserving `README.es.md`).
-   - Dark/light-friendly header, badges, and immediate Quick Start (`CLI`, `MCP Server`, `Docker` / `REST API`, Embedded Web UI at `GET /`).
-   - Clear Carrier Matrix table distinguishing **Live Public Adapters** vs **B2B Enterprise (OAuth2/API Key)** vs **Heuristic Catalog (+1,500)**.
-   - Add visual demos under `docs/assets/`: terminal CLI showcase GIF/SVG and live screenshot of the embedded Web Dashboard (`/`).
-   - Document `GET /api/v1/capabilities` and `GET /` in `docs/API.md` (and update `docs/CARRIERS.md` / `docs/MCP.md` to English or sync latest adapters like `inpost-it`).
+1. **Pre-Release Hygiene & Version Alignment** ✅
+2. **Release Notes & `v1.1.0` Publication** ✅ (`#72`, [`v1.1.0`](https://github.com/gek0v/open-parcels/releases/tag/v1.1.0))
+3. **English-First `README.md` & Visual Showcase** ✅ (`README.md`, `README.es.md`, `docs/assets/`)
 
 ---
 
-## Milestone 2 — Coordination with `open-parcels-app` (`v1.6.0`)
+## Milestone 2 — Coordination with `open-parcels-app` (`v1.6.0`) ✅ COMPLETED
 
-**Goal:** Guarantee stable, versioned API contracts between the Go backend engine (`v1.1.0`) and the mobile app (`open-parcels-app` `v1.6.0`).
+**Goal:** Guarantee stable, versioned API contracts between the Go backend engine (`v1.2.0`) and the mobile app (`open-parcels-app` `v1.6.0`).
 
 ### Scope & Tasks
-1. **Contract Stabilization (`GET /api/v1/capabilities`)**
-   - Formalize JSON schema in `docs/API.md` and `docs/openapi.json` (`slug`, `name`, `country`, `mode`, `is_live_adapter`, `requires_postal_code`, `requires_auth`, `supports_proof_of_delivery`, `supports_live_api`, `supports_web_scraping`).
-   - Add contract/regression tests ensuring backward compatibility for fields consumed by `open-parcels-app`.
-2. **Mobile Parity Verification**
-   - Validate parity for InPost / InPost.it hub locations (`#70`), SEUR/GLS postal-code error payloads (`ErrPostalCodeRequired`), MRW/Nacex/CTT/YunExpress live outputs, and timezone-normalized merged timelines.
+1. **Contract Stabilization (`GET /api/v1/capabilities`)** ✅
+   - Formalized JSON schema in `docs/API.md` and `docs/openapi.json` (`slug`, `name`, `country`, `mode`, `is_live_adapter`, `requires_postal_code`, `requires_auth`, `supports_proof_of_delivery`, `supports_live_api`, `supports_web_scraping`, and canonical errors).
+   - Added contract/regression tests (`TestCapabilitiesContractStability`, `TestTrackV1CanonicalErrorContract`) ensuring backward compatibility for fields consumed by `open-parcels-app`.
+2. **Mobile Parity Verification** ✅
+   - Validated parity for InPost / InPost.it hub locations (`#70`), SEUR/GLS postal-code error payloads (`ErrPostalCodeRequired`), MRW/Nacex/CTT/YunExpress live outputs, and timezone-normalized merged timelines across DST boundaries.
 
 ---
 
-## Milestone 3 — One-Command Distribution & Continuous Carrier Expansion
+## Milestone 3 — One-Command Distribution & Continuous Carrier Expansion (In Progress — `v1.2.0`)
 
 **Goal:** Make installation effortless across ecosystems and grow live carrier coverage continuously with deterministic tests.
 
 ### Scope & Tasks
 1. **Single-Command Distribution**
-   - Ensure `go install github.com/gek0v/open-parcels@latest` works out of the box (clean `go.mod`, embedded `pkg/ui/web` assets).
-   - Automated multi-platform GitHub Releases (`release.yml`) with prebuilt archives and SHA256 checksums.
-   - Publish multi-arch container images to GitHub Container Registry (`ghcr.io/gek0v/open-parcels`).
-   - Optional Homebrew tap (`gek0v/homebrew-tap`) formula for macOS/Linux users.
+   - [x] `go install github.com/gek0v/open-parcels@latest` compatibility & `CGO_ENABLED=0` multi-platform compilation.
+   - [x] Automated multi-platform GitHub Releases (`release.yml`) with prebuilt archives and SHA256 checksums.
+   - [x] Automated multi-arch container image publishing to GitHub Container Registry (`ghcr.io/gek0v/open-parcels`) in `release.yml`.
+   - [ ] Optional Homebrew tap (`gek0v/homebrew-tap`) formula for macOS/Linux users.
 2. **Continuous Carrier Expansion**
-   - Maintain a prioritized backlog of high-demand international carriers (e.g., USPS, Royal Mail, Colissimo/La Poste, PostNL, BRT, Paack, DPD) with recorded golden fixtures (`testdata/fixtures/`), unit tests, and canary checks (`canary.yml`).
+   - [x] **Colissimo / La Poste** (`colissimo`, `la-poste` via Suivi v2 REST API + fixtures & unit tests in `v1.2.0`).
+   - [ ] Prioritize remaining international carriers (USPS, Royal Mail live adapter, PostNL, BRT, Paack, DPD) with recorded golden fixtures (`testdata/fixtures/`), unit tests, and canary checks (`canary.yml`).

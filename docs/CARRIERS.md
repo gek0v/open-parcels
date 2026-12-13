@@ -33,9 +33,9 @@ Para máxima transparencia técnica con la comunidad y usuarios de producción, 
 | **DHL Parcel / Paket** | `dhl-parcel` | 🇩🇪 Alemania | 🟡 **Enterprise Auth** | `DHL_API_KEY` | — |
 | **UPS** | `ups` | 🇺🇸 Global | 🟡 **Enterprise Auth** | `UPS_CLIENT_ID` + `UPS_CLIENT_SECRET` | — |
 | **FedEx** | `fedex` | 🇺🇸 Global | 🟡 **Enterprise Auth** | `FEDEX_CLIENT_ID` + `FEDEX_CLIENT_SECRET` | — |
+| **Colissimo / La Poste** | `colissimo`, `la-poste` | 🇫🇷 Francia | 🟡 **Enterprise / API Key** | `LAPOSTE_API_KEY` (`X-Okapi-Key` Suivi v2) | ✅ Sí (YunExpress handover) |
 | **USPS** | `usps` | 🇺🇸 USA | ⚪ *Catalog Only* | Pendiente de adaptador | — |
-| **Royal Mail** | `royalmail` | 🇬🇧 UK | ⚪ *Catalog Only* | Pendiente de adaptador | — |
-| **Colissimo / La Poste** | `colissimo` | 🇫🇷 Francia | ⚪ *Catalog Only* | Pendiente de adaptador | — |
+| **Royal Mail** | `royal-mail` | 🇬🇧 UK | ⚪ *Catalog Only* | Pendiente de adaptador | — |
 | **PostNL** | `postnl` | 🇳🇱 Países Bajos | ⚪ *Catalog Only* | Pendiente de adaptador | — |
 | **Paack** | `paack` | 🇪🇸 España | ⚪ *Catalog Only* | Pendiente de adaptador | — |
 | **+1.500 Transportistas** | *(ver catálogos)* | 🌍 Global | ⚪ *Catalog Only* | [¡Ayúdanos a implementarlos!](../CONTRIBUTING.md) | — |

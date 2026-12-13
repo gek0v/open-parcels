@@ -17,9 +17,9 @@
    - Catálogo de **más de 1.500 operadores** en 17 grupos regionales con pre-filtrado por longitud y charset.
    - Puntuación de confianza (0.0 a 1.0) y refuerzo heurístico mediante pista de país de destino (+0.35).
 
-2. **Adaptadores de Red Reales e Integraciones B2B**:
-   - Conexión real con APIs públicas y portales de seguimiento (e.g. **Cainiao Global**, **InPost / Mondial Relay**, **Correos Express**, **Correos España**, **SEUR**, **GLS Spain**).
-   - Soporte B2B corporativo con autenticación API Key y flujos OAuth2 Client Credentials con caché en memoria (e.g. **DHL Express / Paket**, **UPS**, **FedEx**).
+2. **Adaptadores de Red Reales e Integraciones B2B / API Oficial**:
+   - Conexión real con APIs públicas y portales de seguimiento (e.g. **Cainiao Global**, **InPost / Mondial Relay / InPost.it**, **Correos Express**, **Correos España**, **SEUR**, **GLS Spain**, **MRW**, **Nacex**, **CTT Express**, **YunExpress**).
+   - Soporte corporativo/oficial con API Key y flujos OAuth2 Client Credentials con caché en memoria (e.g. **DHL Express / Paket**, **UPS**, **FedEx**, **Colissimo / La Poste**).
    - Consulta el estado de cada operador en la **[Matriz de Estado de Transportistas](docs/CARRIERS.md)**.
    - 📢 *¡Llamamiento abierto a la comunidad!* Revisa nuestra **[Guía de Desarrollo de Adaptadores](docs/CARRIER_GUIDE.md)** y ayúdanos a transformar transportistas del catálogo en adaptadores de red reales.
 
