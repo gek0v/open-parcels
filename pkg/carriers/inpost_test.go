@@ -363,3 +363,26 @@ func TestInPostEnrichesOriginFromItalyFixture(t *testing.T) {
 		t.Errorf("expected enriched event location 'Roma (RM), Italy', got %q", shipment.Events[3].Location)
 	}
 }
+
+func TestInPostItalyWAFBlockedFixture(t *testing.T) {
+	teardown := SetInPostItalyHTTPClientForTest(NewFixtureClient(http.StatusForbidden, []byte("<html><title>Just a moment...</title></html>"), "text/html"))
+	defer teardown()
+
+	c := NewInPostItalyCarrier()
+	_, err := c.Track(context.Background(), "75616714", models.TrackOptions{
+		AllowSimulated: false,
+	})
+	if !errors.Is(err, models.ErrCarrierBlocked) {
+		t.Errorf("expected ErrCarrierBlocked for HTTP 403 on InPost.it, got %v", err)
+	}
+
+	teardown429 := SetInPostItalyHTTPClientForTest(NewFixtureClient(http.StatusTooManyRequests, []byte("rate limited"), "text/plain"))
+	defer teardown429()
+
+	_, err429 := c.Track(context.Background(), "75616714", models.TrackOptions{
+		AllowSimulated: false,
+	})
+	if !errors.Is(err429, models.ErrCarrierRateLimited) || !errors.Is(err429, models.ErrCarrierBlocked) {
+		t.Errorf("expected ErrCarrierRateLimited + ErrCarrierBlocked for HTTP 429 on InPost.it, got %v", err429)
+	}
+}
